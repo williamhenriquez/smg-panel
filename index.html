@@ -127,6 +127,7 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
       <a href="#hato" data-tab="hato">Hato</a>
       <a href="#agenda" data-tab="agenda">Agenda <span class="n oculto" id="navAgenda"></span></a>
       <a href="#pesajes" data-tab="pesajes">Pesajes <span class="n oculto" id="navSinId"></span></a>
+      <a href="#ordenes" data-tab="ordenes" class="solo-staff oculto">Órdenes <span class="n oculto" id="navOrdenes"></span></a>
       <a href="#ajustes" data-tab="ajustes">Ajustes</a>
     </nav>
   </header>
@@ -239,7 +240,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <main id="tab-hato" class="oculto">
     <div class="tarjeta">
       <div class="tit"><h2 id="tituloHato">Hato</h2>
-        <div class="der"><button class="sec" id="btnCsvHato">Descargar (Excel)</button><button class="sec" id="btnLimpiar">Limpiar filtros</button><button class="solo-dueno" id="btnNuevo">+ Agregar animal</button></div>
+        <div class="der"><button class="sec" id="btnCsvHato">Descargar (Excel)</button><button class="sec" id="btnLimpiar">Limpiar filtros</button><button class="solo-operar" id="btnNuevo">+ Agregar animal</button></div>
       </div>
       <details id="cajaFiltros"><summary>Filtros</summary>
       <div class="filtros">
@@ -313,6 +314,49 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
   </main>
 
+<!-- ===== Pestaña ÓRDENES (técnicos y administrador) ===== -->
+<style>
+.acciones-campo{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;padding:16px}
+.acciones-campo button{min-height:56px;font-size:16px}
+.filtros-ot{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px}
+.filtros-ot select{width:auto;min-height:40px}
+.ot{display:grid;gap:6px;padding:12px 16px;border-top:1px solid var(--linea)}
+.ot .cab{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.ot .num{font-family:Archivo,sans-serif;font-weight:800;color:var(--gris)}
+.ot .tit{font-weight:600;font-size:16px}
+.ot .info{color:var(--gris);font-size:14px}
+.ot .botones{display:flex;flex-wrap:wrap;gap:6px}
+.ot .botones button,.ot .botones select{min-height:38px;font-size:14px;width:auto}
+.ot.alta{border-left:5px solid var(--rojo)}
+.ot.cerrada{opacity:.75}
+.cierre{display:grid;gap:8px;background:var(--pasto);border-radius:10px;padding:10px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:16px}
+.kpis .cifra b{font-size:26px}
+</style>
+  <main id="tab-ordenes" class="oculto">
+    <div class="tarjeta">
+      <div class="tit"><h2>Trabajo de campo</h2></div>
+      <div class="acciones-campo">
+        <button id="btnInstalarCollar">Instalar o cambiar collar</button>
+        <button class="sec" id="btnInstalarEstacion">Instalar estación</button>
+        <button class="sec" id="btnNuevaOrden">Nueva orden de trabajo</button>
+      </div>
+    </div>
+    <div class="tarjeta">
+      <div class="tit"><h2 id="tituloOrdenes">Órdenes de trabajo</h2></div>
+      <div class="filtros-ot" style="padding-top:12px">
+        <select id="otQuien" aria-label="De quién"><option value="mias">Mis órdenes</option><option value="sin">Sin asignar</option><option value="todas">Todas</option></select>
+        <select id="otEstado" aria-label="Estado"><option value="abiertas">Abiertas</option><option value="cerradas">Cerradas</option></select>
+        <select id="otFinca" aria-label="Finca"><option value="todas">Todas mis fincas</option><option value="esta">Solo la finca seleccionada</option></select>
+      </div>
+      <div id="listaOrdenes"></div>
+    </div>
+    <div class="tarjeta solo-admin">
+      <div class="tit"><h2>Indicadores de mantenimiento</h2><span class="muted" style="font-size:13px">Últimos 90 días</span></div>
+      <div id="indicadores"></div>
+    </div>
+  </main>
+
 <!-- ===== Pestaña AJUSTES ===== -->
 <style>
 .seccion{display:grid;gap:12px;padding:16px}
@@ -366,9 +410,21 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     </div>
 
     <div class="tarjeta solo-admin">
-      <div class="tit"><h2>Equipos (collares, bases y básculas)</h2><span class="chip tierra">Administrador</span>
-        <div class="der"><select id="filtroEquipos" aria-label="Filtrar equipos" style="width:auto;min-height:38px"><option value="">Todos</option><option value="sin">Sin finca (inventario)</option><option value="finca">De la finca seleccionada</option></select></div></div>
-      <form id="formEquipo" class="seccion form">
+      <div class="tit"><h2>Técnicos de campo</h2><span class="chip tierra">Administrador</span></div>
+      <ul class="filas" id="listaTecnicos"></ul>
+      <form id="formTecnico" class="seccion form" style="border-top:1px solid var(--linea)">
+        <label>Correo del técnico<input id="tecEmail" type="email" required placeholder="tecnico@ejemplo.com"></label>
+        <label>Nombre<input id="tecNombre" placeholder="Nombre y apellido"></label>
+        <button class="ancho">Invitar técnico (con acceso a la finca seleccionada)</button>
+        <div class="ancho" id="resTecnico"></div>
+      </form>
+    </div>
+
+    <div class="tarjeta solo-staff">
+      <div class="tit"><h2>Equipos (collares, bases y básculas)</h2>
+        <div class="der"><select id="filtroEquipos" aria-label="Filtrar equipos" style="width:auto;min-height:38px"><option value="finca">De la finca seleccionada</option><option value="sin">Inventario (sin finca)</option><option value="reparacion">En reparación (taller)</option><option value="">Todos</option></select>
+        <button class="sec solo-admin" id="btnEtiquetas">Imprimir etiquetas QR</button></div></div>
+      <form id="formEquipo" class="seccion form solo-admin">
         <label>Serial<input id="eqSerial" required placeholder="SMG-C-0011"></label>
         <label>Tipo<select id="eqTipo"><option value="collar">Collar</option><option value="base">Estación base</option><option value="pesaje">Báscula</option><option value="repetidor">Repetidor</option></select></label>
         <label>Finca<select id="eqFinca"></select></label>
@@ -421,6 +477,30 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <div id="fichaCuerpo"></div>
 </aside>
 
+<!-- ===== Hoja lateral del modo técnico (instalar, órdenes, historial) ===== -->
+<style>
+#hoja{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:1600;display:flex;flex-direction:column;box-shadow:-4px 0 24px #0003}
+#hoja .cab{background:var(--verde);color:#fff;padding:16px 20px;display:flex;gap:10px;align-items:start}
+#hoja .cab h2{font-size:22px;flex:1}
+#hoja .cab button{background:#ffffff1f;min-height:38px}
+#hojaCuerpo{overflow-y:auto;flex:1;padding:16px 20px 32px;display:grid;gap:16px;align-content:start;grid-auto-rows:max-content}
+.paso{border:1px solid var(--linea);border-radius:12px;padding:14px;display:grid;gap:10px}
+.paso h3{font-size:16px}
+.paso.listo{border-color:var(--verde2);background:#f3f8f0}
+#camara{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3}
+#camara video{width:100%;height:100%;object-fit:cover;display:block}
+#camara .marco{position:absolute;inset:18%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px #0006}
+.linea{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.linea>label{flex:1;min-width:150px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{padding:10px 0;border-bottom:1px solid var(--linea);display:grid;gap:2px}
+.hist .f{color:var(--gris);font-size:13px}
+</style>
+<aside id="hoja" class="oculto" aria-modal="true" role="dialog" aria-labelledby="hojaTitulo">
+  <div class="cab"><h2 id="hojaTitulo"></h2><button id="btnCerrarHoja">Cerrar</button></div>
+  <div id="hojaCuerpo"></div>
+</aside>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -467,7 +547,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const opciones = (obj, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
 
 /* ---------- Estado ---------- */
-let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, usuarioActivo = null;
+let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, esTecnico = false, puedeOperar = false, miId = null, tecnicosMap = {}, usuarioActivo = null;
 let seleccion = null, ultimasLecturas = null, orden = { col: 'arete', dir: 1 }, filtroCat = '';
 let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capaZonas = L.layerGroup(), capas, primeraVista = true, dibujo = null, zonaNueva = null;
 
@@ -523,9 +603,9 @@ async function iniciarPanel() {
   mostrar('panel');
   if (!mapa) crearMapa();
   const { data: { user } } = await sb.auth.getUser();
-  const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin').eq('id', user.id).maybeSingle();
-  esAdmin = !!perfil?.es_admin;
-  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esAdmin ? ' · administrador' : '');
+  const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin, es_tecnico').eq('id', user.id).maybeSingle();
+  esAdmin = !!perfil?.es_admin; esTecnico = !perfil?.es_admin && !!perfil?.es_tecnico; miId = user.id;
+  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esAdmin ? ' · administrador' : esTecnico ? ' · técnico' : '');
   const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
   fincas = data || [];
   $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('') || '<option>Sin fincas asignadas</option>';
@@ -533,6 +613,7 @@ async function iniciarPanel() {
   fincaId = fincas.some(f => f.id === guardada) ? guardada : fincas[0]?.id;
   if (fincaId) $('selFinca').value = fincaId;
   prepararFiltros();
+  $('otQuien').value = esAdmin ? 'todas' : 'mias';
   await cambiarFinca();
   irA(location.hash.slice(1) || 'mapa');
 }
@@ -550,7 +631,10 @@ async function cambiarFinca() {
     const { data } = await sb.from('miembros_finca').select('rol').eq('finca_id', fincaId).eq('usuario_id', user.id).maybeSingle();
     esDueno = data?.rol === 'dueno';
   }
+  puedeOperar = esDueno || esTecnico;
   document.querySelectorAll('.solo-dueno').forEach(b => b.classList.toggle('oculto', !esDueno));
+  document.querySelectorAll('.solo-operar').forEach(b => b.classList.toggle('oculto', !puedeOperar));
+  document.querySelectorAll('.solo-staff').forEach(b => b.classList.toggle('oculto', !(esAdmin || esTecnico)));
   document.querySelectorAll('.solo-admin').forEach(b => b.classList.toggle('oculto', !esAdmin));
   $('invRol').querySelector('[value=dueno]').disabled = !esAdmin;
   $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
@@ -573,13 +657,15 @@ async function cargar() {
   $('navSinId').textContent = sinId; $('navSinId').classList.toggle('oculto', !sinId);
   pintarCifras(); pintarAlertas(); pintarListaMini(); pintarMapa(); pintarZonas(); actualizarLotes(); pintarHato(); pintarAgenda();
   if (vistaActual === 'ajustes') cargarAjustes();
+  if (esAdmin || esTecnico) contarOrdenes();
+  if (vistaActual === 'ordenes') cargarOrdenes();
   if (vistaActual === 'pesajes') cargarPesajes();
   if (seleccion && !$('ficha').classList.contains('oculto')) pintarCabFicha();
 }
 
 /* ---------- Navegación por pestañas ---------- */
 let vistaActual = 'mapa';
-const TABS = ['mapa', 'hato', 'agenda', 'pesajes', 'ajustes'];
+const TABS = ['mapa', 'hato', 'agenda', 'pesajes', 'ordenes', 'ajustes'];
 function irA(tab) {
   if (!TABS.includes(tab)) tab = 'mapa';
   vistaActual = tab;
@@ -588,6 +674,7 @@ function irA(tab) {
   if (tab === 'mapa') setTimeout(() => mapa.invalidateSize(), 50);
   if (tab === 'pesajes') cargarPesajes();
   if (tab === 'ajustes') cargarAjustes();
+  if (tab === 'ordenes') cargarOrdenes();
 }
 addEventListener('hashchange', () => irA(location.hash.slice(1)));
 
@@ -857,8 +944,8 @@ function cerrarFicha() {
   pintarListaMini(); pintarMapa();
 }
 $('btnCerrarFicha').addEventListener('click', cerrarFicha);
-$('velo').addEventListener('click', cerrarFicha);
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ficha').classList.contains('oculto')) cerrarFicha(); });
+$('velo').addEventListener('click', () => { cerrarFicha(); cerrarHoja(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('hoja').classList.contains('oculto')) cerrarHoja(); else if (!$('ficha').classList.contains('oculto')) cerrarFicha(); });
 
 function pintarCabFicha() {
   const a = hato.find(x => x.animal_id === seleccion);
@@ -890,12 +977,12 @@ async function mostrarPestana(p) {
     if (parto) D.unshift(['Parto probable', fecha(parto.fecha)]);
     C.innerHTML = `<div class="datos">${D.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
       ${a.notas ? `<div><b>Notas</b><p style="margin:4px 0 0">${esc(a.notas)}</p></div>` : ''}
-      <div class="filaBotones">${esDueno ? '<button id="btnEditar">Editar datos</button>' : ''}<button class="sec" id="btnVerMapa">Ver en el mapa</button></div>
-      ${esDueno ? `<div><h3 style="font-size:15px;margin-bottom:6px">Collar</h3><div class="form">
+      <div class="filaBotones">${puedeOperar ? '<button id="btnEditar">Editar datos</button>' : ''}<button class="sec" id="btnVerMapa">Ver en el mapa</button></div>
+      ${puedeOperar ? `<div><h3 style="font-size:15px;margin-bottom:6px">Collar</h3><div class="form">
         <label>Poner o cambiar collar<select id="selCollar"><option value="">Cargando…</option></select></label>
         <div class="filaBotones" style="align-self:end"><button id="btnAsignar">Asignar</button>${a.collar ? '<button class="peligro" id="btnQuitarCollar">Quitar collar</button>' : ''}</div>
         <div class="msg ancho" id="msgCollar"></div></div></div>` : ''}`;
-    if (esDueno) prepararCollar(a);
+    if (puedeOperar) prepararCollar(a);
     $('btnEditar')?.addEventListener('click', () => mostrarPestana('editar'));
     $('btnVerMapa').addEventListener('click', () => { const id = a.animal_id; cerrarFicha(); verEnMapa(id); });
   }
@@ -920,7 +1007,7 @@ async function mostrarPestana(p) {
       ${P.map((r, i) => [r, i ? r.peso_kg - P[i - 1].peso_kg : null]).reverse().map(([r, d]) => `<tr><td>${esc(fecha(r.medido_en))}</td><td class="num">${esc(kg(r.peso_kg))}</td>
         <td class="num" style="color:${d < 0 ? 'var(--rojo)' : 'inherit'}">${d == null ? '–' : (d > 0 ? '+' : '') + d.toFixed(1)}</td><td>${r.origen === 'bascula' ? 'Báscula' : 'Manual'}</td></tr>`).join('') || '<tr><td colspan="4" class="vacio">Sin pesajes en este período</td></tr>'}
       </tbody></table></div>
-      ${esDueno ? `<form id="formPeso" class="form"><label>Peso manual (kg)<input id="pesoManual" type="number" step="0.1" min="5" max="1500" required></label>
+      ${puedeOperar ? `<form id="formPeso" class="form"><label>Peso manual (kg)<input id="pesoManual" type="number" step="0.1" min="5" max="1500" required></label>
         <label>Fecha<input id="fechaPeso" type="date" value="${hoyLocal()}" required></label><button class="ancho">Agregar pesaje</button></form>` : ''}`;
     conectarRango('peso');
     grafica($('grafPeso'), [{ pts: P.map(r => [r.medido_en, Number(r.peso_kg)]), color: '#1f4d32' }], ' kg');
@@ -1161,7 +1248,7 @@ $('listaAgenda').addEventListener('click', e => { const f = e.target.closest('[d
 /* ---------- COLLAR EN LA FICHA ---------- */
 async function prepararCollar(a) {
   let q = sb.from('dispositivos').select('serial, finca_id').eq('tipo', 'collar').neq('estado', 'baja').order('serial');
-  q = esAdmin ? q.or(`finca_id.eq.${fincaId},finca_id.is.null`) : q.eq('finca_id', fincaId);
+  q = (esAdmin || esTecnico) ? q.or(`finca_id.eq.${fincaId},finca_id.is.null`) : q.eq('finca_id', fincaId);
   const [{ data: cols }, { data: asig }] = await Promise.all([q, sb.from('asignaciones').select('dispositivo_id, dispositivos(serial)').is('hasta', null)]);
   const ocupados = new Set((asig || []).map(x => x.dispositivos?.serial));
   const libres = (cols || []).filter(c => !ocupados.has(c.serial));
@@ -1193,7 +1280,8 @@ async function cargarAjustes() {
       ${(esAdmin || m.rol === 'empleado') ? `<button class="sec" data-clave="${esc(m.email)}">Enlace de contraseña</button><button class="peligro" data-quitar="${esc(m.usuario_id)}">Quitar</button>` : ''}</li>`).join('')
       || '<li class="muted">Nadie más tiene acceso a esta finca todavía.</li>';
   }
-  if (esAdmin) { pintarFincas(); cargarEquipos(); }
+  if (esAdmin) { pintarFincas(); cargarTecnicos(); }
+  if (esAdmin || esTecnico) cargarEquipos();
 }
 $('listaEquipo').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -1260,7 +1348,8 @@ $('formFinca').addEventListener('submit', async e => {
 async function cargarEquipos() {
   const filtro = $('filtroEquipos').value;
   let q = sb.from('dispositivos').select('id, serial, tipo, finca_id, estado, bateria_mv, ultimo_contacto').order('tipo').order('serial');
-  if (filtro === 'sin') q = q.is('finca_id', null);
+  if (filtro === 'sin') q = q.is('finca_id', null).neq('estado', 'reparacion').neq('estado', 'baja');
+  if (filtro === 'reparacion') q = q.eq('estado', 'reparacion');
   if (filtro === 'finca') q = q.eq('finca_id', fincaId);
   const [{ data }, { data: asig }] = await Promise.all([q, sb.from('asignaciones').select('dispositivo_id, animales(nombre, arete)').is('hasta', null)]);
   const animalDe = Object.fromEntries((asig || []).map(x => [x.dispositivo_id, x.animales]));
@@ -1268,31 +1357,34 @@ async function cargarEquipos() {
   const EST = { inventario: 'Inventario', instalado: 'Instalado', reparacion: 'En reparación', baja: 'De baja' };
   $('cuerpoEquipos').innerHTML = (data || []).map(d => {
     const an = animalDe[d.id], b = pctBat(d.bateria_mv);
-    return `<tr><td data-l="Serial"><b>${esc(d.serial)}</b></td><td data-l="Tipo">${TIP[d.tipo] || esc(d.tipo)}</td>
+    return `<tr><td data-l="Serial"><button type="button" class="link" data-hist="${esc(d.serial)}" title="Ver historial">${esc(d.serial)}</button></td><td data-l="Tipo">${TIP[d.tipo] || esc(d.tipo)}</td>
       <td data-l="Finca">${esc(fincas.find(f => f.id === d.finca_id)?.nombre || 'Inventario')}</td>
       <td data-l="Animal">${an ? esc(`${an.arete} · ${an.nombre || ''}`) : '–'}</td>
       <td data-l="Estado"><select data-est="${esc(d.id)}" aria-label="Estado de ${esc(d.serial)}">${Object.entries(EST).map(([k, t]) => `<option value="${k}" ${d.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td data-l="Batería" class="num">${b == null ? '–' : b + ' %'}</td><td data-l="Último contacto">${esc(hace(d.ultimo_contacto))}</td>
-      <td>${['base', 'pesaje'].includes(d.tipo) ? `<button class="sec" data-llave="${esc(d.serial)}">Nueva llave</button>` : ''}</td></tr>`;
+      <td>${['base', 'pesaje'].includes(d.tipo) && d.finca_id ? `<button class="sec" data-llave="${esc(d.serial)}">Nueva llave</button>` : ''}</td></tr>`;
   }).join('') || '<tr><td colspan="8" class="vacio">Sin equipos.</td></tr>';
 }
 $('filtroEquipos').addEventListener('change', cargarEquipos);
 $('cuerpoEquipos').addEventListener('change', async e => {
   const s = e.target.closest('[data-est]'); if (!s) return;
-  const { error } = await sb.from('dispositivos').update({ estado: s.value }).eq('id', s.dataset.est);
+  const serial = s.closest('tr').querySelector('[data-hist]').dataset.hist;
+  const { error } = await sb.rpc('cambiar_estado_equipo', { p_serial: serial, p_estado: s.value });
   if (error) alert(error.message);
+  cargarEquipos(); cargar();
 });
 $('cuerpoEquipos').addEventListener('click', async e => {
+  const hb = e.target.closest('[data-hist]'); if (hb) return historialEquipo(hb.dataset.hist);
   const b = e.target.closest('[data-llave]'); if (!b) return;
   if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? La llave vieja deja de funcionar'; return; }
   const { data, error } = await sb.rpc('regenerar_llave', { p_serial: b.dataset.llave });
   mostrarLlave(b.dataset.llave, data, error?.message); cargarEquipos();
 });
-function mostrarLlave(serial, llave, error) {
-  if (error) { $('resEquipo').innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
-  $('resEquipo').innerHTML = llave ? `<div class="llave"><b>Llave de ${esc(serial)}: cópiala ahora en el firmware de la estación. No se vuelve a mostrar.</b><code>${esc(llave)}</code>
+function mostrarLlave(serial, llave, error, caja = $('resEquipo')) {
+  if (error) { caja.innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
+  caja.innerHTML = llave ? `<div class="llave"><b>Llave de ${esc(serial)}: cópiala ahora en el firmware de la estación. No se vuelve a mostrar.</b><code>${esc(llave)}</code>
     <button type="button" class="sec" id="btnCopiarLlave">Copiar llave</button></div>` : `<p style="color:var(--verde)">${esc(serial)} dado de alta.</p>`;
-  $('btnCopiarLlave')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(llave); ev.target.textContent = 'Copiada'; } catch { ev.target.textContent = 'Cópiala a mano'; } });
+  caja.querySelector('#btnCopiarLlave')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(llave); ev.target.textContent = 'Copiada'; } catch { ev.target.textContent = 'Cópiala a mano'; } });
 }
 $('formEquipo').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1371,6 +1463,395 @@ $('btnProbarAviso').addEventListener('click', async () => {
   const j = await r.json().catch(() => ({}));
   $('msgAvisos').style.color = j.enviados ? 'var(--verde)' : 'var(--rojo)';
   $('msgAvisos').textContent = j.enviados ? 'Aviso enviado. Debe aparecer en unos segundos.' : 'No se envió: ' + (j.error || 'no hay dispositivos suscritos');
+});
+
+
+/* ---------- HOJA LATERAL ---------- */
+function abrirHoja(titulo, html) {
+  pararCamara();
+  $('hojaTitulo').textContent = titulo; $('hojaCuerpo').innerHTML = html;
+  $('velo').classList.remove('oculto'); $('hoja').classList.remove('oculto'); $('hojaCuerpo').scrollTop = 0;
+}
+function cerrarHoja() {
+  pararCamara(); $('hoja').classList.add('oculto');
+  if ($('ficha').classList.contains('oculto')) $('velo').classList.add('oculto');
+}
+$('btnCerrarHoja').addEventListener('click', cerrarHoja);
+function cargarScript(src) { return new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = mal; document.head.appendChild(s); }); }
+const serialDe = t => (String(t || '').toUpperCase().match(/SMG-[A-Z]-\d{3,}/) || [String(t || '').trim().toUpperCase()])[0];
+const TIPOS_EQ = { collar: 'Collar', base: 'Base', pesaje: 'Báscula', repetidor: 'Repetidor' };
+const ESTADOS_EQ = { inventario: 'Inventario', instalado: 'Instalado', reparacion: 'En reparación', baja: 'De baja' };
+const TIPOS_OT = { cambio_bateria: 'Cambiar batería', revision_collar: 'Revisar collar', revision_base: 'Revisar estación base', instalacion: 'Instalación', retiro_equipo: 'Retirar equipo', otro: 'Otro trabajo' };
+const ESTADOS_OT = { abierta: 'Abierta', en_proceso: 'En proceso', cerrada: 'Cerrada', cancelada: 'Cancelada' };
+const PRIOR = { alta: 0, media: 1, baja: 2 };
+
+/* Cámara y lectura de QR: BarcodeDetector (Chrome Android) o jsQR (iPhone y otros) */
+let flujoCam = null, bucleCam = null;
+async function escanearQR(alLeer) {
+  const caja = $('camara'); if (!caja) return;
+  caja.classList.remove('oculto');
+  try { flujoCam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  catch (e) { caja.classList.add('oculto'); return alLeer(null, 'No se pudo abrir la cámara. Revisa el permiso de cámara del navegador o escribe el serial.'); }
+  const v = caja.querySelector('video'); v.srcObject = flujoCam; await v.play().catch(() => {});
+  let detector = null;
+  if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch {} }
+  if (!detector && !window.jsQR) { try { await cargarScript('https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js'); } catch { pararCamara(); return alLeer(null, 'No se pudo cargar el lector de QR. Escribe el serial.'); } }
+  const lienzo = document.createElement('canvas'), ctx = lienzo.getContext('2d', { willReadFrequently: true });
+  const paso = async () => {
+    if (!flujoCam) return;
+    let texto = null;
+    if (v.readyState >= 2) {
+      if (detector) texto = (await detector.detect(v).catch(() => []))[0]?.rawValue;
+      else {
+        const esc2 = Math.min(1, 640 / v.videoWidth); lienzo.width = v.videoWidth * esc2; lienzo.height = v.videoHeight * esc2;
+        ctx.drawImage(v, 0, 0, lienzo.width, lienzo.height);
+        const img = ctx.getImageData(0, 0, lienzo.width, lienzo.height);
+        texto = window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' })?.data;
+      }
+    }
+    if (texto) { pararCamara(); try { navigator.vibrate?.(120); } catch {} return alLeer(texto); }
+    bucleCam = requestAnimationFrame(paso);
+  };
+  paso();
+}
+function pararCamara() { cancelAnimationFrame(bucleCam); flujoCam?.getTracks().forEach(t => t.stop()); flujoCam = null; $('camara')?.classList.add('oculto'); }
+const htmlCamara = '<div id="camara" class="oculto"><video muted playsinline></video><div class="marco"></div></div>';
+
+/* ---------- INSTALAR O CAMBIAR COLLAR ---------- */
+async function flujoInstalarCollar(pre = {}) {
+  const finca = fincas.find(f => f.id === fincaId)?.nombre || 'la finca';
+  const animales = hato.slice().sort((a, b) => String(a.arete).localeCompare(String(b.arete), 'es', { numeric: true }));
+  abrirHoja('Instalar o cambiar collar', `
+    <div class="paso" id="pasoCollar"><h3>1. Collar</h3>${htmlCamara}
+      <div class="linea"><label>Serial del collar<input id="icSerial" placeholder="SMG-C-0011" autocapitalize="characters" autocomplete="off"></label>
+        <button type="button" id="icEscanear">Escanear QR</button><button type="button" class="sec" id="icBuscar">Buscar</button></div>
+      <div id="icInfo" class="muted" style="font-size:14px">Escanea la etiqueta del collar o escribe su serial.</div></div>
+    <div class="paso" id="pasoAnimal"><h3>2. Animal de ${esc(finca)}</h3>
+      <select id="icAnimal" aria-label="Animal"><option value="">Elige el animal</option><option value="nuevo">+ Registrar animal nuevo</option>
+        ${animales.map(a => `<option value="${esc(a.animal_id)}">${esc(a.arete)} · ${esc(a.nombre || '')}${a.collar ? ' (tiene ' + esc(a.collar) + ')' : ' (sin collar)'}</option>`).join('')}</select>
+      <div id="icNuevo" class="form oculto">
+        <label>Arete *<input id="icArete"></label><label>Nombre<input id="icNombre"></label>
+        <label class="ancho">RFID<input id="icRfid" inputmode="numeric" placeholder="Código del chip de la oreja"></label>
+        <label>Especie<select id="icEspecie">${opciones(ESPECIES)}</select></label>
+        <label>Categoría<select id="icCategoria"></select></label>
+        <label>Sexo<select id="icSexo"><option value="">–</option>${opciones(SEXOS)}</select></label>
+      </div>
+      <label id="icTallerL" class="oculto" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="icTaller" checked style="width:auto;min-height:auto"> Enviar a taller (en reparación) el collar que tenía</label>
+    </div>
+    <button id="icAsignar">3. Asignar collar</button>
+    <div id="icRes"></div>`);
+  let colOk = null;
+  const llenarCat = () => { $('icCategoria').innerHTML = '<option value="">–</option>' + CATEGORIAS[$('icEspecie').value].map(c => `<option value="${c}">${cap(c)}</option>`).join(''); };
+  llenarCat(); $('icEspecie').onchange = llenarCat;
+  const verTaller = () => { const a = hato.find(x => x.animal_id === $('icAnimal').value); $('icTallerL').classList.toggle('oculto', !a?.collar); $('icNuevo').classList.toggle('oculto', $('icAnimal').value !== 'nuevo'); };
+  $('icAnimal').onchange = verTaller;
+  if (pre.animalId) { $('icAnimal').value = pre.animalId; verTaller(); }
+  const buscar = async () => {
+    const s = serialDe($('icSerial').value); $('icSerial').value = s; colOk = null; $('pasoCollar').classList.remove('listo');
+    if (!s) return;
+    const { data: d } = await sb.from('dispositivos').select('id, serial, tipo, estado, finca_id').eq('serial', s).maybeSingle();
+    let txt = '', ok = false;
+    if (!d) txt = `No encuentro el collar ${s}. Revisa el serial o pide que lo den de alta.`;
+    else if (d.tipo !== 'collar') txt = `${s} es una ${TIPOS_EQ[d.tipo].toLowerCase()}, no un collar.`;
+    else if (['reparacion', 'baja'].includes(d.estado)) txt = `${s} está ${ESTADOS_EQ[d.estado].toLowerCase()}. No se puede instalar.`;
+    else if (d.finca_id && d.finca_id !== fincaId) txt = `${s} está asignado a otra finca.`;
+    else {
+      ok = true;
+      const { data: a } = await sb.from('asignaciones').select('animales(nombre, arete)').eq('dispositivo_id', d.id).is('hasta', null).maybeSingle();
+      txt = a?.animales ? `${s} listo. Ahora lo tiene ${a.animales.arete} · ${a.animales.nombre || ''}: se le quitará.` : `${s} listo (${d.finca_id ? 'de esta finca, libre' : 'del inventario'}).`;
+    }
+    $('icInfo').textContent = txt; $('icInfo').style.color = ok ? 'var(--verde)' : 'var(--rojo)';
+    if (ok) { colOk = d; $('pasoCollar').classList.add('listo'); }
+  };
+  $('icBuscar').onclick = buscar;
+  $('icSerial').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); buscar(); } };
+  $('icEscanear').onclick = () => escanearQR((t, err) => { if (err) { $('icInfo').textContent = err; return; } $('icSerial').value = t; buscar(); });
+  $('icAsignar').onclick = async () => {
+    if (!colOk) { $('icInfo').textContent = 'Primero escanea o busca un collar válido.'; $('icInfo').style.color = 'var(--rojo)'; return; }
+    let animalId = $('icAnimal').value;
+    if (!animalId) { $('icAnimal').focus(); return; }
+    const b = $('icAsignar'); b.disabled = true;
+    try {
+      if (animalId === 'nuevo') {
+        const v = id => $(id).value.trim() || null;
+        if (!v('icArete')) { $('icArete').focus(); return; }
+        const { data, error } = await sb.from('animales').insert({ finca_id: fincaId, arete: v('icArete'), nombre: v('icNombre'), rfid: v('icRfid'),
+          especie: $('icEspecie').value, categoria: v('icCategoria'), sexo: v('icSexo') }).select('id').single();
+        if (error) throw new Error(/duplicate|unique/i.test(error.message) ? 'Ya existe un animal con ese arete o RFID.' : error.message);
+        animalId = data.id;
+      }
+      const viejo = hato.find(x => x.animal_id === animalId)?.collar;
+      const { error } = await sb.rpc('asignar_collar', { p_serial: colOk.serial, p_animal: animalId });
+      if (error) throw new Error(error.message);
+      let extra = '';
+      if (viejo && viejo !== colOk.serial && $('icTaller').checked) {
+        const r = await sb.rpc('cambiar_estado_equipo', { p_serial: viejo, p_estado: 'reparacion' });
+        extra = r.error ? ` (no se pudo mandar ${viejo} a taller: ${r.error.message})` : ` ${viejo} quedó en taller.`;
+      }
+      if (pre.ordenId) await sb.from('ordenes').update({ estado: 'cerrada', nota_cierre: `Collar ${viejo || ''} reemplazado por ${colOk.serial}.`.replace('  ', ' ') }).eq('id', pre.ordenId);
+      await cargar();
+      const an = hato.find(x => x.animal_id === animalId) || { arete: $('icArete')?.value, nombre: $('icNombre')?.value };
+      $('icRes').innerHTML = `<div class="llave" style="background:#eef6ea;border-color:#b9d8aa"><b>Listo: ${esc(colOk.serial)} puesto a ${esc(an?.arete || '')} · ${esc(an?.nombre || '')}.${esc(extra)}</b>
+        <p class="muted" style="margin:0;font-size:14px">En los próximos 15 minutos debe aparecer su primera señal en el mapa.</p>
+        <div class="filaBotones"><button type="button" id="icOtro">Instalar otro collar</button><button type="button" class="sec" id="icCerrar">Terminar</button></div></div>`;
+      $('icRes').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      $('icOtro').onclick = () => flujoInstalarCollar(); $('icCerrar').onclick = () => { cerrarHoja(); if (vistaActual === 'ordenes') cargarOrdenes(); };
+    } catch (e) { $('icRes').innerHTML = `<p class="msg">${esc(e.message)}</p>`; }
+    finally { b.disabled = false; }
+  };
+}
+$('btnInstalarCollar').addEventListener('click', () => flujoInstalarCollar());
+
+/* ---------- INSTALAR ESTACIÓN ---------- */
+async function flujoInstalarEstacion() {
+  const { data } = await sb.from('dispositivos').select('serial, tipo, finca_id, estado').in('tipo', ['base', 'pesaje', 'repetidor']).order('serial');
+  const libres = (data || []).filter(d => !d.finca_id && !['reparacion', 'baja'].includes(d.estado));
+  abrirHoja('Instalar estación', `<div class="paso">${htmlCamara}
+      <div class="linea"><label>Estación del inventario<select id="ieSerial"><option value="">${libres.length ? 'Elige la estación' : 'No hay estaciones en inventario'}</option>
+        ${libres.map(d => `<option value="${esc(d.serial)}">${esc(d.serial)} · ${TIPOS_EQ[d.tipo]}</option>`).join('')}</select></label>
+        <button type="button" class="sec" id="ieEscanear">Escanear QR</button></div>
+      <label>Finca<select id="ieFinca">${fincas.map(f => `<option value="${esc(f.id)}" ${f.id === fincaId ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select></label>
+      <button id="ieInstalar">Instalar y generar llave</button><div id="ieRes"></div></div>
+    <p class="muted" style="font-size:14px;margin:0">Copia la llave en el firmware de la estación y enciéndela. En unos minutos debe decir «Último contacto: ahora» en Ajustes → Equipos. Los repetidores no llevan llave.</p>`);
+  $('ieEscanear').onclick = () => escanearQR((t, err) => {
+    if (err) { $('ieRes').innerHTML = `<p class="msg">${esc(err)}</p>`; return; }
+    const s = serialDe(t);
+    if ([...$('ieSerial').options].some(o => o.value === s)) $('ieSerial').value = s;
+    else $('ieRes').innerHTML = `<p class="msg">${esc(s)} no está disponible en el inventario.</p>`;
+  });
+  $('ieInstalar').onclick = async () => {
+    if (!$('ieSerial').value) { $('ieSerial').focus(); return; }
+    const s = $('ieSerial').value;
+    const { data: llave, error } = await sb.rpc('instalar_estacion', { p_serial: s, p_finca: $('ieFinca').value });
+    if (error) { $('ieRes').innerHTML = `<p class="msg">${esc(error.message)}</p>`; return; }
+    if (llave) mostrarLlave(s, llave, null, $('ieRes'));
+    else $('ieRes').innerHTML = `<p style="color:var(--verde)">${esc(s)} instalado.</p>`;
+    cargar();
+  };
+}
+$('btnInstalarEstacion').addEventListener('click', flujoInstalarEstacion);
+
+/* ---------- ÓRDENES DE TRABAJO ---------- */
+let tecnicos = [];
+async function cargarMapaTecnicos() {
+  if (!esAdmin) return [];
+  const { data } = await sb.rpc('listar_tecnicos');
+  tecnicos = data || []; tecnicosMap = Object.fromEntries(tecnicos.map(t => [t.usuario_id, t.nombre || t.email]));
+  return tecnicos;
+}
+async function contarOrdenes() {
+  let q = sb.from('ordenes').select('id', { count: 'exact', head: true }).in('estado', ['abierta', 'en_proceso']);
+  if (esTecnico) q = q.or(`tecnico_id.eq.${miId},tecnico_id.is.null`);
+  const { count } = await q;
+  $('navOrdenes').textContent = count || ''; $('navOrdenes').classList.toggle('oculto', !count);
+}
+const quienOT = o => o.tecnico_id === miId ? 'asignada a ti' : !o.tecnico_id ? 'sin asignar' : esAdmin ? 'asignada a ' + (tecnicosMap[o.tecnico_id] || 'un técnico') : 'asignada a otro técnico';
+async function cargarOrdenes() {
+  if (!(esAdmin || esTecnico)) return;
+  if (esAdmin && !tecnicos.length) await cargarMapaTecnicos();
+  const quien = $('otQuien').value, est = $('otEstado').value;
+  let q = sb.from('ordenes').select('*, fincas(nombre), dispositivos(serial, tipo), animales(nombre, arete)');
+  if (quien === 'mias') q = q.eq('tecnico_id', miId);
+  if (quien === 'sin') q = q.is('tecnico_id', null);
+  if ($('otFinca').value === 'esta') q = q.eq('finca_id', fincaId);
+  q = est === 'abiertas' ? q.in('estado', ['abierta', 'en_proceso']) : q.in('estado', ['cerrada', 'cancelada']).order('cerrada_en', { ascending: false }).limit(100);
+  const { data, error } = await q;
+  let O = data || [];
+  if (est === 'abiertas') O.sort((a, b) => (PRIOR[a.prioridad] - PRIOR[b.prioridad]) || a.creada_en.localeCompare(b.creada_en));
+  $('tituloOrdenes').textContent = `Órdenes de trabajo · ${O.length}`;
+  $('listaOrdenes').innerHTML = error ? `<p class="msg" style="padding:0 16px">${esc(error.message)}</p>` : O.map(o => {
+    const abierta = ['abierta', 'en_proceso'].includes(o.estado), mia = o.tecnico_id === miId;
+    return `<div class="ot ${o.prioridad} ${abierta ? '' : 'cerrada'}" data-ot="${esc(o.id)}">
+      <div class="cab"><span class="num">OT-${esc(o.numero)}</span><span class="tit">${esc(TIPOS_OT[o.tipo] || o.tipo)}</span>
+        <span class="chip ${o.prioridad === 'alta' ? 'rojo' : o.prioridad === 'media' ? 'tierra' : 'gris'}">Prioridad ${esc(o.prioridad)}</span>
+        <span class="chip ${o.estado === 'en_proceso' ? 'tierra' : abierta ? '' : 'gris'}">${esc(ESTADOS_OT[o.estado])}</span></div>
+      <div class="info">${esc(o.fincas?.nombre || '')}${o.animales ? ' · ' + esc(o.animales.arete) + ' ' + esc(o.animales.nombre || '') : ''}${o.dispositivos ? ' · ' + esc(o.dispositivos.serial) : ''} · creada ${esc(hace(o.creada_en))} · ${esc(quienOT(o))}</div>
+      ${o.descripcion ? `<div>${esc(o.descripcion)}</div>` : ''}
+      ${o.nota_cierre ? `<div class="info"><b>Cierre:</b> ${esc(o.nota_cierre)}${o.cerrada_en ? ' · ' + esc(fecha(o.cerrada_en)) : ''}</div>` : ''}
+      ${abierta ? `<div class="botones">
+        ${!o.tecnico_id ? '<button data-tomar>Tomarla</button>' : ''}
+        ${o.estado === 'abierta' && (mia || esAdmin) ? '<button class="sec" data-iniciar>Empezar</button>' : ''}
+        ${o.animal_id && ['revision_collar', 'cambio_bateria'].includes(o.tipo) ? '<button class="sec" data-reemplazar>Reemplazar collar</button>' : ''}
+        ${o.animal_id ? '<button class="sec" data-animal>Ver animal</button>' : ''}
+        ${o.dispositivos ? `<button class="sec" data-hist="${esc(o.dispositivos.serial)}">Historial del equipo</button>` : ''}
+        <button data-cerrar>Cerrar orden</button>
+        ${esAdmin ? `<select data-reasignar aria-label="Asignar a"><option value="">Asignar a…</option>${tecnicos.map(t => `<option value="${esc(t.usuario_id)}" ${t.usuario_id === o.tecnico_id ? 'selected' : ''}>${esc(t.nombre || t.email)}</option>`).join('')}</select>
+          <button class="peligro" data-cancelar>Cancelar</button>` : ''}
+      </div>
+      <div class="cierre oculto" data-caja><label>¿Qué se hizo?<textarea data-nota placeholder="Ej.: batería cambiada, collar ajustado, antena reemplazada…"></textarea></label>
+        <div class="botones"><button data-confirmar>Cerrar orden</button><button class="sec" data-volver>Volver</button></div></div>` : ''}
+    </div>`;
+  }).join('') || `<div class="vacio">${est === 'abiertas' ? 'No hay órdenes pendientes. Bien hecho.' : 'Sin órdenes cerradas.'}</div>`;
+  contarOrdenes();
+  if (esAdmin) pintarIndicadores();
+}
+['otQuien', 'otEstado', 'otFinca'].forEach(id => $(id).addEventListener('change', cargarOrdenes));
+$('listaOrdenes').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const card = b.closest('[data-ot]'), id = card.dataset.ot;
+  const actualizar = async cambios => { b.disabled = true; const { error } = await sb.from('ordenes').update(cambios).eq('id', id); if (error) alert(error.message); cargarOrdenes(); };
+  if ('tomar' in b.dataset) return actualizar({ tecnico_id: miId });
+  if ('iniciar' in b.dataset) return actualizar({ estado: 'en_proceso' });
+  if ('cerrar' in b.dataset) { card.querySelector('[data-caja]').classList.remove('oculto'); card.querySelector('[data-nota]').focus(); return; }
+  if ('volver' in b.dataset) { card.querySelector('[data-caja]').classList.add('oculto'); return; }
+  if ('confirmar' in b.dataset) {
+    const nota = card.querySelector('[data-nota]').value.trim();
+    if (!nota) { card.querySelector('[data-nota]').focus(); return; }
+    return actualizar({ estado: 'cerrada', nota_cierre: nota });
+  }
+  if ('cancelar' in b.dataset) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Cancelar? Toca otra vez'; return; }
+    return actualizar({ estado: 'cancelada', nota_cierre: 'Cancelada por el administrador.' });
+  }
+  if (b.dataset.hist) return historialEquipo(b.dataset.hist);
+  const { data: o } = await sb.from('ordenes').select('animal_id, finca_id').eq('id', id).single();
+  if ('animal' in b.dataset) { if (o.finca_id !== fincaId) { fincaId = o.finca_id; $('selFinca').value = fincaId; await cambiarFinca(); } abrirFicha(o.animal_id); }
+  if ('reemplazar' in b.dataset) { if (o.finca_id !== fincaId) { fincaId = o.finca_id; $('selFinca').value = fincaId; await cambiarFinca(); } flujoInstalarCollar({ animalId: o.animal_id, ordenId: id }); }
+});
+$('listaOrdenes').addEventListener('change', async e => {
+  const s = e.target.closest('[data-reasignar]'); if (!s || !s.value) return;
+  const { error } = await sb.from('ordenes').update({ tecnico_id: s.value }).eq('id', s.closest('[data-ot]').dataset.ot);
+  if (error) alert(error.message); cargarOrdenes();
+});
+
+async function flujoNuevaOrden() {
+  const { data: eqs } = await sb.from('dispositivos').select('id, serial').eq('finca_id', fincaId).order('serial');
+  abrirHoja('Nueva orden de trabajo', `<form id="formOT" class="form">
+    <label class="ancho">Finca<select id="otFin">${fincas.map(f => `<option value="${esc(f.id)}" ${f.id === fincaId ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('')}</select></label>
+    <label>Trabajo<select id="otTipo">${opciones(TIPOS_OT)}</select></label>
+    <label>Prioridad<select id="otPri"><option value="media">Media</option><option value="alta">Alta</option><option value="baja">Baja</option></select></label>
+    <label>Equipo (opcional)<select id="otEq"><option value="">–</option>${(eqs || []).map(d => `<option value="${esc(d.id)}">${esc(d.serial)}</option>`).join('')}</select></label>
+    <label>Animal (opcional)<select id="otAn"><option value="">–</option>${hato.map(a => `<option value="${esc(a.animal_id)}">${esc(a.arete)} · ${esc(a.nombre || '')}</option>`).join('')}</select></label>
+    <label class="ancho">Descripción<textarea id="otDesc" required placeholder="Qué hay que hacer y dónde"></textarea></label>
+    ${esAdmin ? `<label class="ancho">Asignar a<select id="otTec"><option value="">Sin asignar</option>${tecnicos.map(t => `<option value="${esc(t.usuario_id)}">${esc(t.nombre || t.email)}</option>`).join('')}</select></label>`
+              : '<label class="ancho" style="display:flex;gap:8px;align-items:center;font-weight:400"><input type="checkbox" id="otMia" checked style="width:auto;min-height:auto"> Asignármela</label>'}
+    <button class="ancho">Crear orden</button><div class="ancho" id="otRes"></div></form>`);
+  $('otFin').onchange = () => { if ($('otFin').value !== fincaId) { $('otEq').innerHTML = '<option value="">–</option>'; $('otAn').innerHTML = '<option value="">–</option>'; } };
+  $('formOT').onsubmit = async e => {
+    e.preventDefault();
+    const fila = { finca_id: $('otFin').value, tipo: $('otTipo').value, prioridad: $('otPri').value, dispositivo_id: $('otEq').value || null,
+      animal_id: $('otAn').value || null, descripcion: $('otDesc').value.trim(), tecnico_id: esAdmin ? ($('otTec').value || null) : ($('otMia').checked ? miId : null) };
+    const { error } = await sb.from('ordenes').insert(fila);
+    if (error) { $('otRes').innerHTML = `<p class="msg">${esc(error.message)}</p>`; return; }
+    cerrarHoja(); location.hash = 'ordenes'; cargarOrdenes();
+  };
+}
+$('btnNuevaOrden').addEventListener('click', flujoNuevaOrden);
+
+/* Indicadores de mantenimiento (administrador) */
+async function pintarIndicadores() {
+  const desde = new Date(Date.now() - 90 * 864e5).toISOString();
+  const { data } = await sb.from('ordenes').select('tecnico_id, tipo, estado, creada_en, cerrada_en, nota_cierre, dispositivos(serial)').gte('creada_en', desde);
+  const O = data || [], hace30 = Date.now() - 30 * 864e5;
+  const abiertas = O.filter(o => ['abierta', 'en_proceso'].includes(o.estado));
+  const manuales = O.filter(o => o.estado === 'cerrada' && o.cerrada_en && !/^Se resolvió sola/.test(o.nota_cierre || ''));
+  const horas = l => l.length ? l.reduce((s, o) => s + (new Date(o.cerrada_en) - new Date(o.creada_en)) / 3600e3, 0) / l.length : null;
+  const hTxt = v => v == null ? '–' : v < 48 ? v.toFixed(1) + ' h' : (v / 24).toFixed(1) + ' días';
+  const porTec = [...new Set(O.map(o => o.tecnico_id))].map(id => {
+    const mias = O.filter(o => o.tecnico_id === id), c30 = manuales.filter(o => o.tecnico_id === id && new Date(o.cerrada_en) > hace30);
+    return { nombre: id ? (tecnicosMap[id] || 'Técnico') : 'Sin asignar', abiertas: mias.filter(o => ['abierta', 'en_proceso'].includes(o.estado)).length, cerradas: c30.length, t: horas(c30) };
+  }).sort((a, b) => b.abiertas - a.abiertas);
+  const fallas = {}; O.filter(o => o.tipo === 'revision_collar' && o.dispositivos).forEach(o => fallas[o.dispositivos.serial] = (fallas[o.dispositivos.serial] || 0) + 1);
+  const topF = Object.entries(fallas).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const meses = {}; O.filter(o => o.tipo === 'cambio_bateria' && o.estado === 'cerrada').forEach(o => { const m = o.cerrada_en.slice(0, 7); meses[m] = (meses[m] || 0) + 1; });
+  const maxM = Math.max(1, ...Object.values(meses));
+  $('indicadores').innerHTML = `<div class="kpis">
+      <div class="cifra"><b>${abiertas.length}</b><span>órdenes abiertas</span></div>
+      <div class="cifra ${abiertas.filter(o => o.creada_en < new Date(Date.now() - 2 * 864e5).toISOString()).length ? 'mal' : ''}"><b>${abiertas.filter(o => o.creada_en < new Date(Date.now() - 2 * 864e5).toISOString()).length}</b><span>con más de 2 días</span></div>
+      <div class="cifra"><b>${hTxt(horas(manuales))}</b><span>tiempo promedio de cierre</span></div>
+      <div class="cifra"><b>${O.filter(o => /^Se resolvió sola/.test(o.nota_cierre || '')).length}</b><span>se resolvieron solas</span></div></div>
+    <div class="scroll"><table class="stack"><thead><tr><th>Técnico</th><th class="num">Abiertas</th><th class="num">Cerradas (30 días)</th><th class="num">Tiempo de cierre</th></tr></thead><tbody>
+      ${porTec.map(t => `<tr><td data-l="Técnico">${esc(t.nombre)}</td><td data-l="Abiertas" class="num">${t.abiertas}</td><td data-l="Cerradas (30 días)" class="num">${t.cerradas}</td><td data-l="Tiempo de cierre" class="num">${hTxt(t.t)}</td></tr>`).join('') || '<tr><td colspan="4" class="vacio">Sin órdenes en 90 días.</td></tr>'}
+    </tbody></table></div>
+    <div class="dos" style="padding:16px">
+      <div><h3 style="font-size:15px;margin-bottom:8px">Collares con más fallas</h3>${topF.map(([s, n]) => `<div class="barra-fila" style="cursor:default"><span>${esc(s)}</span><span class="pista"><i class="neg" style="width:${n / topF[0][1] * 100}%"></i></span><b>${n}</b></div>`).join('') || '<p class="muted">Sin fallas registradas.</p>'}</div>
+      <div><h3 style="font-size:15px;margin-bottom:8px">Cambios de batería por mes</h3>${Object.entries(meses).sort().map(([m, n]) => `<div class="barra-fila" style="cursor:default"><span>${esc(new Date(m + '-15').toLocaleDateString('es-DO', { month: 'short', year: 'numeric' }))}</span><span class="pista"><i style="width:${n / maxM * 100}%"></i></span><b>${n}</b></div>`).join('') || '<p class="muted">Todavía no hay cambios de batería cerrados.</p>'}</div>
+    </div>`;
+}
+
+/* ---------- HISTORIAL DE UN EQUIPO ---------- */
+async function historialEquipo(serial) {
+  const { data: d } = await sb.from('dispositivos').select('id, serial, tipo, estado, finca_id, bateria_mv, ultimo_contacto, creado_en').eq('serial', serial).maybeSingle();
+  if (!d) return;
+  const [{ data: asig }, { data: ots }] = await Promise.all([
+    sb.from('asignaciones').select('desde, hasta, animales(nombre, arete, finca_id)').eq('dispositivo_id', d.id).order('desde', { ascending: false }),
+    sb.from('ordenes').select('numero, tipo, estado, creada_en, cerrada_en, nota_cierre, descripcion').eq('dispositivo_id', d.id).order('creada_en', { ascending: false })
+  ]);
+  const b = pctBat(d.bateria_mv), staff = esAdmin || esTecnico;
+  abrirHoja(`Historial de ${d.serial}`, `<div class="datos">
+      <div><b>${esc(TIPOS_EQ[d.tipo])}</b><span>Tipo</span></div><div><b>${esc(ESTADOS_EQ[d.estado])}</b><span>Estado</span></div>
+      <div><b>${esc(fincas.find(f => f.id === d.finca_id)?.nombre || 'Inventario')}</b><span>Finca</span></div><div><b>${b == null ? '–' : b + ' %'}</b><span>Batería</span></div>
+      <div><b>${esc(hace(d.ultimo_contacto))}</b><span>Último contacto</span></div><div><b>${esc(fecha(d.creado_en))}</b><span>Alta</span></div></div>
+    <div><h3 style="font-size:15px">Animales donde ha estado</h3><ul class="hist">${(asig || []).map(x => `<li><b>${esc(x.animales?.arete || '')} · ${esc(x.animales?.nombre || '')}</b>
+      <span class="f">${esc(fincas.find(f => f.id === x.animales?.finca_id)?.nombre || '')} · desde ${esc(fecha(x.desde))} ${x.hasta ? 'hasta ' + esc(fecha(x.hasta)) : '(actual)'}</span></li>`).join('') || '<li class="muted">Nunca se ha instalado.</li>'}</ul></div>
+    <div><h3 style="font-size:15px">Órdenes de trabajo</h3><ul class="hist">${(ots || []).map(o => `<li><b>OT-${esc(o.numero)} · ${esc(TIPOS_OT[o.tipo])} · ${esc(ESTADOS_OT[o.estado])}</b>
+      <span class="f">${esc(fecha(o.creada_en))}${o.descripcion ? ' · ' + esc(o.descripcion) : ''}</span>${o.nota_cierre ? `<span>${esc(o.nota_cierre)}</span>` : ''}</li>`).join('') || '<li class="muted">Sin órdenes.</li>'}</ul></div>
+    ${staff ? `<div class="filaBotones">${d.estado !== 'reparacion' ? '<button class="sec" data-est="reparacion">Enviar a taller</button>' : ''}
+      ${d.estado !== 'inventario' ? '<button class="sec" data-est="inventario">Volver a inventario</button>' : ''}
+      ${d.estado !== 'baja' ? '<button class="peligro" data-est="baja">Dar de baja</button>' : ''}</div><div id="hRes"></div>` : ''}`);
+  $('hojaCuerpo').querySelectorAll('[data-est]').forEach(bt => bt.onclick = async () => {
+    if (bt.dataset.seguro !== '1') { bt.dataset.seguro = '1'; bt.textContent = '¿Seguro? Se quita del animal y de la finca'; return; }
+    const { error } = await sb.rpc('cambiar_estado_equipo', { p_serial: d.serial, p_estado: bt.dataset.est });
+    if (error) { $('hRes').innerHTML = `<p class="msg">${esc(error.message)}</p>`; return; }
+    await cargar(); historialEquipo(d.serial); if (vistaActual === 'ajustes') cargarEquipos();
+  });
+}
+
+/* ---------- TÉCNICOS (administrador) ---------- */
+async function cargarTecnicos() {
+  const T = await cargarMapaTecnicos();
+  $('listaTecnicos').innerHTML = T.map(t => `<li>
+    <span class="nom"><b>${esc(t.nombre || t.email)}</b><br><span class="muted" style="font-size:13px">${esc(t.email)} · ${t.abiertas} orden${t.abiertas == 1 ? '' : 'es'} abierta${t.abiertas == 1 ? '' : 's'} · ${t.ultimo_acceso ? 'entró ' + esc(hace(t.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
+    <span style="display:flex;flex-wrap:wrap;gap:6px;width:100%">${fincas.map(f => `<label class="chip" style="cursor:pointer;min-height:36px"><input type="checkbox" data-tf="${esc(t.usuario_id)}" data-f="${esc(f.id)}" ${t.fincas.includes(f.id) ? 'checked' : ''} style="width:auto;min-height:auto"> ${esc(f.nombre)}</label>`).join('')}</span>
+    <button class="sec" data-tclave="${esc(t.email)}">Enlace de contraseña</button><button class="peligro" data-tquitar="${esc(t.usuario_id)}">Quitar técnico</button></li>`).join('')
+    || '<li class="muted">No hay técnicos todavía. Invita al primero abajo.</li>';
+}
+$('listaTecnicos').addEventListener('change', async e => {
+  const c = e.target.closest('[data-tf]'); if (!c) return;
+  const { error } = await sb.rpc('asignar_finca_tecnico', { p_tecnico: c.dataset.tf, p_finca: c.dataset.f, p_asignar: c.checked });
+  if (error) { alert(error.message); c.checked = !c.checked; } else cargarTecnicos();
+});
+$('listaTecnicos').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tquitar) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Pierde el acceso'; return; }
+    const { error } = await sb.rpc('quitar_tecnico', { p_tecnico: b.dataset.tquitar }); if (error) alert(error.message); cargarTecnicos();
+  }
+  if (b.dataset.tclave) {
+    b.disabled = true;
+    const { data, error } = await sb.functions.invoke('invitar', { body: { accion: 'clave', email: b.dataset.tclave } });
+    b.disabled = false;
+    mostrarEnlace($('resTecnico'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Entra a este enlace para poner tu nueva contraseña del panel SMG:');
+  }
+});
+$('formTecnico').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = e.submitter; b.disabled = true;
+  const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('tecEmail').value, nombre: $('tecNombre').value.trim() || null, rol: 'tecnico', finca_id: fincaId } });
+  b.disabled = false;
+  mostrarEnlace($('resTecnico'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Te invito como técnico de campo de SMG. Entra aquí para crear tu contraseña:');
+  if (!error) { $('tecEmail').value = ''; $('tecNombre').value = ''; cargarTecnicos(); }
+});
+
+/* ---------- ETIQUETAS QR PARA IMPRIMIR ---------- */
+$('btnEtiquetas').addEventListener('click', async () => {
+  const { data } = await sb.from('dispositivos').select('serial, tipo, finca_id').order('serial');
+  abrirHoja('Etiquetas QR', `<p class="muted" style="margin:0">Marca los equipos y genera una hoja tamaño carta para imprimir (28 etiquetas por hoja). Pégalas en el collar o la estación y protégelas con cinta transparente.</p>
+    <div class="filaBotones"><button class="sec" data-marcar="inv">Marcar inventario</button><button class="sec" data-marcar="todos">Marcar todos</button><button class="sec" data-marcar="ninguno">Ninguno</button></div>
+    <ul class="filas">${(data || []).map(d => `<li><label style="display:flex;gap:10px;align-items:center;font-weight:400"><input type="checkbox" value="${esc(d.serial)}" data-inv="${d.finca_id ? 0 : 1}" ${d.finca_id ? '' : 'checked'} style="width:auto;min-height:auto">
+      <b>${esc(d.serial)}</b> <span class="muted">${esc(TIPOS_EQ[d.tipo])} · ${esc(fincas.find(f => f.id === d.finca_id)?.nombre || 'Inventario')}</span></label></li>`).join('')}</ul>
+    <button id="btnImprimirEtq">Generar hoja para imprimir</button><div id="etqRes"></div>`);
+  $('hojaCuerpo').querySelectorAll('[data-marcar]').forEach(b => b.onclick = () => $('hojaCuerpo').querySelectorAll('input[type=checkbox]').forEach(c => c.checked = b.dataset.marcar === 'todos' || (b.dataset.marcar === 'inv' && c.dataset.inv === '1')));
+  $('btnImprimirEtq').onclick = async () => {
+    const sel = [...$('hojaCuerpo').querySelectorAll('input[type=checkbox]:checked')].map(c => c.value);
+    if (!sel.length) { $('etqRes').innerHTML = '<p class="msg">Marca al menos un equipo.</p>'; return; }
+    if (!window.qrcode) { try { await cargarScript('https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'); } catch { $('etqRes').innerHTML = '<p class="msg">No se pudo cargar el generador de QR.</p>'; return; } }
+    const svg = s => { const q = qrcode(0, 'M'); q.addData(s); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); };
+    const w = window.open('', '_blank');
+    if (!w) { $('etqRes').innerHTML = '<p class="msg">El navegador bloqueó la ventana. Permite ventanas emergentes para este sitio.</p>'; return; }
+    w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Etiquetas SMG</title><style>@page{size:letter;margin:10mm}body{margin:0;font-family:Arial,sans-serif}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:4mm}.e{border:1px dashed #999;border-radius:3mm;padding:3mm;display:grid;grid-template-columns:22mm 1fr;gap:3mm;align-items:center;height:30mm;box-sizing:border-box;break-inside:avoid}.e svg{width:22mm;height:22mm}.e b{font-size:12pt;display:block;margin-bottom:1mm}.e span{font-size:7pt;color:#444;line-height:1.3}</style></head><body><div class="g">${sel.map(s => `<div class="e">${svg(s)}<div><b>${esc(s)}</b><span>SMG · Monitoreo Ganadero<br>Propiedad de SMG. No retirar.</span></div></div>`).join('')}</div><script>onload=()=>print()<\/script></body></html>`);
+    w.document.close();
+  };
 });
 
 /* Actualización automática cada minuto */
