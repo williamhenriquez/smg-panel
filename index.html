@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SMG · Panel del ganadero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light;--verde:#1f4d32;--verde2:#2f6b46;--pasto:#e8f0e3;--tierra:#c8792b;--rojo:#c0392b;--ink:#17231b;--gris:#5d6b62;--linea:#d9e1d6;--bg:#f5f7f3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select{font:inherit;font-size:16px}
+button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 16px;background:var(--verde);color:#fff;font-weight:600}
+button.sec{background:#fff;color:var(--verde);border:1px solid var(--linea)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--tierra);outline-offset:2px}
+.oculto{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== Inicio de sesión ===== -->
+<style>
+#login{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+#login .lado{background:var(--verde);color:#fff;padding:48px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden}
+#login .lado svg{position:absolute;inset:0;width:100%;height:100%}
+#login .lado h1{font-size:clamp(36px,5vw,56px);font-weight:800;position:relative}
+#login .lado p{position:relative;max-width:30em;opacity:.85;font-size:17px}
+#login form{align-self:center;justify-self:center;width:min(380px,100% - 32px);display:grid;gap:14px;padding:32px 0}
+#login label{display:grid;gap:6px;font-weight:500}
+#login input{min-height:48px;border:1px solid var(--linea);border-radius:8px;padding:0 14px;background:#fff}
+#msgLogin{min-height:1.5em;color:var(--rojo);font-size:14px}
+.link{background:none;color:var(--verde);padding:0;min-height:auto;font-weight:500;text-decoration:underline;justify-self:start}
+@media(max-width:760px){#login{grid-template-columns:1fr}#login .lado{min-height:220px;padding:28px}}
+</style>
+<section id="login" class="oculto">
+  <div class="lado">
+    <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path d="M0 420 Q150 360 300 400 T600 380 V600 H0Z" fill="#2f6b46"/>
+      <path d="M0 480 Q200 430 380 470 T600 460 V600 H0Z" fill="#3d7f55"/>
+      <circle cx="470" cy="130" r="60" fill="#c8792b" opacity=".9"/>
+      <g fill="none" stroke="#e8f0e3" stroke-width="2" opacity=".35">
+        <circle cx="200" cy="200" r="40"/><circle cx="200" cy="200" r="80"/><circle cx="200" cy="200" r="120"/>
+      </g>
+      <circle cx="200" cy="200" r="7" fill="#e8f0e3"/>
+    </svg>
+    <h1>Tu ganado,<br>a la vista.</h1>
+    <p>Sistema de Monitoreo Ganadero. Ubicación, temperatura y alertas de cada animal de tu finca.</p>
+  </div>
+  <form id="formLogin" autocomplete="on">
+    <h2 style="font-size:28px">Entrar</h2>
+    <label>Correo<input id="email" type="email" autocomplete="username" required></label>
+    <label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label>
+    <button type="submit" id="btnEntrar">Entrar</button>
+    <button type="button" class="link" id="btnOlvido">Olvidé mi contraseña</button>
+    <div id="msgLogin" role="status"></div>
+  </form>
+</section>
+
+<!-- ===== Nueva contraseña (al abrir el enlace de invitación o recuperación) ===== -->
+<section id="nuevaClave" class="oculto" style="min-height:100vh;display:grid;place-items:center;padding:16px">
+  <form id="formClave" style="width:min(380px,100%);display:grid;gap:14px">
+    <h2 style="font-size:28px">Crea tu contraseña</h2>
+    <label style="display:grid;gap:6px;font-weight:500">Nueva contraseña (mínimo 8 caracteres)
+      <input id="clave1" type="password" minlength="8" autocomplete="new-password" required style="min-height:48px;border:1px solid var(--linea);border-radius:8px;padding:0 14px">
+    </label>
+    <button type="submit">Guardar y entrar</button>
+    <div id="msgClave" role="status" style="color:var(--rojo);font-size:14px"></div>
+  </form>
+</section>
+
+<!-- ===== Panel ===== -->
+<style>
+header{background:var(--verde);color:#fff;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 20px}
+header .marca{font-family:Archivo;font-weight:800;font-size:22px;letter-spacing:.5px}
+header select{min-height:40px;border-radius:8px;border:0;padding:0 10px;background:#ffffff1f;color:#fff}
+header select option{color:var(--ink)}
+header .usr{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px;opacity:.95}
+header button{min-height:38px;background:#ffffff1f}
+#suspendida{background:#fdecea;color:var(--rojo);padding:10px 20px;font-weight:500}
+main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cifra{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px 16px}
+.cifra b{display:block;font-family:Archivo;font-size:34px;line-height:1.1}
+.cifra span{color:var(--gris);font-size:14px}
+.cifra.mal b{color:var(--rojo)}
+@media(max-width:700px){.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div id="panel" class="oculto">
+  <header>
+    <span class="marca">SMG</span>
+    <select id="selFinca" aria-label="Finca"></select>
+    <div class="usr"><span id="nombreUsr"></span><button id="btnSalir">Salir</button></div>
+  </header>
+  <div id="suspendida" class="oculto">Esta finca tiene la suscripción suspendida. Los datos se siguen guardando; comunícate con SMG para reactivarla.</div>
+  <main>
+    <div class="cifras">
+      <div class="cifra"><b id="cAnimales">–</b><span>animales activos</span></div>
+      <div class="cifra"><b id="cSenal">–</b><span>reportando (últimas 2 h)</span></div>
+      <div class="cifra" id="boxAlertas"><b id="cAlertas">–</b><span>alertas abiertas</span></div>
+      <div class="cifra"><b id="cActual">–</b><span>última actualización</span></div>
+    </div>
+
+<!-- Alertas -->
+<style>
+#alertas{display:grid;gap:8px}
+.alerta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid var(--linea);border-left:5px solid var(--tierra);border-radius:0 10px 10px 0;padding:10px 14px}
+.alerta.retiro{border-left-color:var(--rojo)}
+.alerta .tipo{font-weight:600}
+.alerta .cuando{color:var(--gris);font-size:14px}
+.alerta button{margin-left:auto;min-height:38px}
+</style>
+    <section id="alertas" aria-label="Alertas"></section>
+
+<!-- Mapa + hato -->
+<style>
+.cuerpo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:960px){.cuerpo{grid-template-columns:1fr}}
+.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.tarjeta .tit{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linea)}
+.tarjeta .tit h2{font-size:18px}
+.tarjeta .tit .der{margin-left:auto;display:flex;gap:6px}
+.tarjeta .tit button{min-height:36px;padding:0 12px;font-size:14px}
+#mapa{height:min(62vh,560px);min-height:340px}
+.capa.activa{background:var(--verde);color:#fff}
+#busca{width:100%;min-height:44px;border:0;border-bottom:1px solid var(--linea);padding:0 16px}
+#lista{list-style:none;margin:0;padding:0;max-height:min(62vh,560px);overflow-y:auto}
+#lista li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:10px 16px;border-bottom:1px solid var(--linea);cursor:pointer}
+#lista li:hover,#lista li.sel{background:var(--pasto)}
+#lista .pto{width:12px;height:12px;border-radius:50%;margin-top:5px;grid-row:span 2}
+#lista .nom{font-weight:600}
+#lista .det{grid-column:2/4;color:var(--gris);font-size:13px}
+#lista .bat{font-size:13px;font-weight:500;text-align:right}
+</style>
+    <div class="cuerpo">
+      <div class="tarjeta">
+        <div class="tit"><h2>Mapa del hato</h2>
+          <div class="der"><button class="sec capa activa" data-capa="sat">Satélite</button><button class="sec capa" data-capa="calle">Mapa</button></div>
+        </div>
+        <div id="mapa" role="region" aria-label="Mapa con la posición de cada animal"></div>
+      </div>
+      <div class="tarjeta">
+        <div class="tit"><h2>Hato</h2></div>
+        <input id="busca" type="search" placeholder="Buscar por nombre, arete o collar" aria-label="Buscar animal">
+        <ul id="lista"></ul>
+      </div>
+    </div>
+
+<!-- Ficha del animal -->
+<style>
+#ficha .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--linea)}
+#ficha .datos div{background:#fff;padding:12px 16px}
+#ficha .datos b{display:block;font-family:Archivo;font-size:22px}
+#ficha .datos span{color:var(--gris);font-size:13px}
+#ficha .graf{padding:16px}
+#ficha .graf h3{font-size:15px;margin-bottom:8px}
+#ficha svg{width:100%;height:180px;display:block}
+#ficha .graf p{color:var(--gris);font-size:13px;margin:6px 0 0}
+</style>
+    <section id="ficha" class="tarjeta oculto" aria-live="polite">
+      <div class="tit"><h2 id="fNombre"></h2><div class="der"><button class="sec" id="btnCerrarFicha">Cerrar</button></div></div>
+      <div class="datos" id="fDatos"></div>
+      <div class="graf">
+        <h3>Temperatura de piel y ambiente, últimas 24 h</h3>
+        <svg id="fGraf" role="img" aria-label="Gráfica de temperatura"></svg>
+        <p>La línea verde es la piel del cuello; la naranja, el ambiente. El recorrido de las últimas 24 h se dibuja en el mapa.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SUPABASE_URL = 'https://eusyjgnnfcaypfbwwsjx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_VzumRs-5TB29Gt0LbX5-yg_pZy35t9p';
+// Se lee antes de crear el cliente, porque la librería borra el enlace de la dirección al procesarlo.
+const vieneDeEnlace = /type=(invite|recovery)/.test(location.hash);
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pctBat = mv => mv == null ? null : Math.max(0, Math.min(100, Math.round((mv - 3300) / 9)));
+const hace = t => {
+  if (!t) return 'sin datos';
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  if (m < 1) return 'ahora'; if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60); if (h < 48) return `hace ${h} h`;
+  return `hace ${Math.round(h / 24)} días`;
+};
+const hora = t => new Date(t).toLocaleString('es-DO', {hour:'numeric', minute:'2-digit', day:'numeric', month:'short'});
+const SIN_SENAL_MIN = 120;
+const estadoDe = a => {
+  if (!a.medido_en || (Date.now() - new Date(a.medido_en)) / 60000 > SIN_SENAL_MIN) return {c:'#8a958d', t:'Sin señal'};
+  if (alertasAbiertas.some(x => x.animal_id === a.animal_id)) return {c:'#c0392b', t:'Con alerta'};
+  return {c:'#2f6b46', t:'Normal'};
+};
+const NOMBRE_ALERTA = {retiro:'Collar cortado o abierto', bateria_baja:'Batería baja', sin_senal:'Sin señal', temperatura:'Temperatura fuera de lo normal', fuera_de_zona:'Fuera de la zona'};
+
+let fincas = [], fincaId = null, hato = [], alertasAbiertas = [], seleccion = null, ultimasLecturas = null, usuarioActivo = null;
+let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capas, primeraVista = true;
+
+function mostrar(vista) {
+  for (const v of ['login', 'nuevaClave', 'panel']) $(v).classList.toggle('oculto', v !== vista);
+}
+
+/* ---------- Sesión ---------- */
+$('formLogin').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('btnEntrar').disabled = true; $('msgLogin').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('clave').value });
+  $('btnEntrar').disabled = false;
+  if (error) $('msgLogin').textContent = 'Correo o contraseña incorrectos.';
+});
+$('btnOlvido').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!email) { $('msgLogin').textContent = 'Escribe tu correo arriba y vuelve a pulsar.'; return; }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  $('msgLogin').style.color = error ? 'var(--rojo)' : 'var(--verde)';
+  $('msgLogin').textContent = error ? 'No se pudo enviar el correo. Intenta más tarde.' : 'Te enviamos un correo para cambiar la contraseña.';
+});
+$('formClave').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: $('clave1').value });
+  if (error) { $('msgClave').textContent = 'No se pudo guardar: ' + error.message; return; }
+  history.replaceState(null, '', location.pathname);
+  pideClave = false;
+  const { data: { session } } = await sb.auth.getSession();
+  usuarioActivo = session?.user.id;
+  iniciarPanel();
+});
+$('btnSalir').addEventListener('click', () => sb.auth.signOut());
+
+let pideClave = vieneDeEnlace;
+sb.auth.onAuthStateChange((evento, sesion) => {
+  // setTimeout: no se deben hacer consultas a Supabase dentro de este aviso.
+  setTimeout(() => {
+    if (evento === 'PASSWORD_RECOVERY') pideClave = true;
+    if (evento === 'SIGNED_OUT' || !sesion) { usuarioActivo = null; mostrar('login'); return; }
+    if (pideClave) { mostrar('nuevaClave'); return; }
+    if (sesion.user.id !== usuarioActivo) { usuarioActivo = sesion.user.id; iniciarPanel(); }
+  }, 0);
+});
+
+/* ---------- Panel ---------- */
+async function iniciarPanel() {
+  mostrar('panel');
+  if (!mapa) crearMapa();
+  const { data: { user } } = await sb.auth.getUser();
+  const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin').eq('id', user.id).maybeSingle();
+  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (perfil?.es_admin ? ' · administrador' : '');
+  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
+  fincas = data || [];
+  $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('')
+    || '<option>Sin fincas asignadas</option>';
+  let guardada = null; try { guardada = localStorage.getItem('smg_finca'); } catch {}
+  fincaId = fincas.some(f => f.id === guardada) ? guardada : fincas[0]?.id;
+  if (fincaId) $('selFinca').value = fincaId;
+  primeraVista = true;
+  await cargar();
+}
+$('selFinca').addEventListener('change', () => {
+  fincaId = $('selFinca').value; primeraVista = true; cerrarFicha();
+  try { localStorage.setItem('smg_finca', fincaId); } catch {}
+  cargar();
+});
+
+async function cargar() {
+  if (!fincaId) return;
+  const finca = fincas.find(f => f.id === fincaId);
+  $('suspendida').classList.toggle('oculto', finca?.estado !== 'suspendida');
+  const [h, a] = await Promise.all([
+    sb.from('estado_hato').select('*').eq('finca_id', fincaId).order('arete'),
+    sb.from('alertas').select('id, tipo, mensaje, creada_en, animal_id, animales(nombre, arete)').eq('finca_id', fincaId).is('atendida_en', null).order('creada_en', { ascending: false })
+  ]);
+  hato = h.data || []; alertasAbiertas = a.data || [];
+  pintarCifras(); pintarAlertas(); pintarLista(); pintarMapa();
+  if (seleccion) abrirFicha(seleccion, false);
+}
+
+function pintarCifras() {
+  const reportando = hato.filter(x => x.medido_en && (Date.now() - new Date(x.medido_en)) / 60000 <= SIN_SENAL_MIN).length;
+  $('cAnimales').textContent = hato.length;
+  $('cSenal').textContent = `${reportando}/${hato.length}`;
+  $('cAlertas').textContent = alertasAbiertas.length;
+  $('boxAlertas').classList.toggle('mal', alertasAbiertas.length > 0);
+  const ult = hato.map(x => x.medido_en).filter(Boolean).sort().pop();
+  $('cActual').textContent = ult ? hace(ult) : '–';
+}
+
+function pintarAlertas() {
+  $('alertas').innerHTML = alertasAbiertas.map(x => `
+    <div class="alerta ${esc(x.tipo)}">
+      <span class="tipo">${esc(NOMBRE_ALERTA[x.tipo] || x.tipo)}</span>
+      <span>${esc(x.animales ? `${x.animales.nombre || ''} (arete ${x.animales.arete || '–'})` : '')}</span>
+      <span class="cuando">${esc(hace(x.creada_en))}</span>
+      <button class="sec" data-ver="${esc(x.animal_id)}">Ver en el mapa</button>
+      <button data-atender="${esc(x.id)}">Marcar atendida</button>
+    </div>`).join('');
+}
+$('alertas').addEventListener('click', async e => {
+  const ver = e.target.dataset.ver, at = e.target.dataset.atender;
+  if (ver) abrirFicha(ver, true);
+  if (at) {
+    e.target.disabled = true;
+    await sb.from('alertas').update({ atendida_en: new Date().toISOString() }).eq('id', at);
+    cargar();
+  }
+});
+
+function pintarLista() {
+  const q = $('busca').value.trim().toLowerCase();
+  const filas = hato.filter(a => !q || [a.nombre, a.arete, a.collar].some(v => String(v || '').toLowerCase().includes(q)));
+  $('lista').innerHTML = filas.map(a => {
+    const st = estadoDe(a), b = pctBat(a.bateria_mv);
+    return `<li data-id="${esc(a.animal_id)}" class="${a.animal_id === seleccion ? 'sel' : ''}" tabindex="0">
+      <span class="pto" style="background:${st.c}" title="${st.t}"></span>
+      <span class="nom">${esc(a.nombre || 'Sin nombre')} <small style="color:var(--gris);font-weight:400">· ${esc(a.arete || '–')}</small></span>
+      <span class="bat" style="color:${b != null && b < 15 ? 'var(--rojo)' : 'inherit'}">${b == null ? '' : b + ' %'}</span>
+      <span class="det">${esc(a.collar || 'sin collar')} · ${esc(hace(a.medido_en))}${a.temp_piel != null ? ' · piel ' + esc(a.temp_piel) + ' °C' : ''}</span>
+    </li>`;
+  }).join('') || '<li style="cursor:default;color:var(--gris)">No hay animales que coincidan.</li>';
+}
+$('busca').addEventListener('input', pintarLista);
+$('lista').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) abrirFicha(li.dataset.id, true); });
+$('lista').addEventListener('keydown', e => { const li = e.target.closest('li[data-id]'); if (li && e.key === 'Enter') abrirFicha(li.dataset.id, true); });
+
+/* ---------- Mapa ---------- */
+function crearMapa() {
+  mapa = L.map('mapa', { zoomControl: true }).setView([19.22, -70.53], 13);
+  capas = {
+    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imágenes © Esri' }),
+    calle: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
+  };
+  capas.sat.addTo(mapa); recorrido.addTo(mapa); marcas.addTo(mapa);
+  document.querySelectorAll('.capa').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.capa').forEach(x => x.classList.toggle('activa', x === b));
+    for (const k in capas) mapa.removeLayer(capas[k]);
+    capas[b.dataset.capa].addTo(mapa).bringToBack();
+  }));
+}
+
+function pintarMapa() {
+  marcas.clearLayers();
+  const pts = [];
+  for (const a of hato) {
+    if (a.lat == null || a.lon == null) continue;
+    const st = estadoDe(a);
+    const m = L.circleMarker([a.lat, a.lon], {
+      radius: a.animal_id === seleccion ? 11 : 8, color: '#fff', weight: 2, fillColor: st.c, fillOpacity: 1
+    }).bindTooltip(`${esc(a.nombre || '')} · ${esc(a.arete || '')}`, { direction: 'top' })
+      .on('click', () => abrirFicha(a.animal_id, false));
+    marcas.addLayer(m); pts.push([a.lat, a.lon]);
+  }
+  if (primeraVista && pts.length) { mapa.fitBounds(pts, { padding: [40, 40], maxZoom: 17 }); primeraVista = false; }
+}
+
+/* ---------- Ficha ---------- */
+async function abrirFicha(id, centrar) {
+  seleccion = id;
+  const a = hato.find(x => x.animal_id === id);
+  if (!a) return;
+  pintarLista(); pintarMapa();
+  const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
+  const [{ data: lect }, { data: pes }] = await Promise.all([
+    sb.from('lecturas').select('medido_en, lat, lon, temp_piel, temp_ambiente, bateria_mv, actividad, rssi')
+      .eq('animal_id', id).gte('medido_en', desde).order('medido_en'),
+    sb.from('pesajes').select('peso_kg, medido_en').eq('animal_id', id).order('medido_en', { ascending: false }).limit(1)
+  ]);
+  if (seleccion !== id) return;
+  const L24 = lect || [], ult = L24[L24.length - 1] || {};
+  $('fNombre').textContent = `${a.nombre || 'Sin nombre'} · arete ${a.arete || '–'}`;
+  const b = pctBat(a.bateria_mv);
+  const datos = [
+    ['Estado', estadoDe(a).t], ['Collar', a.collar || 'sin collar'], ['Última señal', hace(a.medido_en)],
+    ['Batería', b == null ? '–' : b + ' %'], ['Piel', a.temp_piel != null ? a.temp_piel + ' °C' : '–'],
+    ['Ambiente', ult.temp_ambiente != null ? ult.temp_ambiente + ' °C' : '–'],
+    ['Señal (RSSI)', ult.rssi != null ? ult.rssi + ' dBm' : '–'],
+    ['Último peso', pes?.[0] ? `${pes[0].peso_kg} kg` : 'sin pesajes'], ['Especie', a.especie]
+  ];
+  $('fDatos').innerHTML = datos.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
+  $('ficha').classList.remove('oculto');
+
+  recorrido.clearLayers();
+  const ruta = L24.filter(r => r.lat != null).map(r => [r.lat, r.lon]);
+  if (ruta.length > 1) recorrido.addLayer(L.polyline(ruta, { color: '#c8792b', weight: 3, opacity: .9 }));
+  if (centrar && a.lat != null) mapa.setView([a.lat, a.lon], Math.max(mapa.getZoom(), 16));
+  if (centrar) $('mapa').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  ultimasLecturas = L24;
+  grafica(L24);
+}
+function cerrarFicha() { seleccion = null; ultimasLecturas = null; recorrido.clearLayers(); $('ficha').classList.add('oculto'); pintarLista(); pintarMapa(); }
+$('btnCerrarFicha').addEventListener('click', cerrarFicha);
+
+function grafica(filas) {
+  const svg = $('fGraf'), W = svg.clientWidth || 600, H = 180, P = { l: 36, r: 10, t: 10, b: 24 };
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const datos = filas.filter(r => r.temp_piel != null || r.temp_ambiente != null);
+  if (datos.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#5d6b62" font-size="14">Sin datos suficientes</text>`; return; }
+  const t0 = +new Date(datos[0].medido_en), t1 = +new Date(datos[datos.length - 1].medido_en);
+  const vals = datos.flatMap(r => [r.temp_piel, r.temp_ambiente]).filter(v => v != null).map(Number);
+  const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const x = t => P.l + (new Date(t) - t0) / Math.max(1, t1 - t0) * (W - P.l - P.r);
+  const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
+  const linea = k => datos.filter(r => r[k] != null).map((r, i) => `${i ? 'L' : 'M'}${x(r.medido_en).toFixed(1)},${y(r[k]).toFixed(1)}`).join('');
+  let ejes = '';
+  for (let v = lo; v <= hi; v += Math.max(1, Math.round((hi - lo) / 4))) ejes += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5d6b62">${v}°</text>`;
+  for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; ejes += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5d6b62">${new Date(t).toLocaleTimeString('es-DO', { hour: 'numeric' })}</text>`; }
+  svg.innerHTML = ejes + `<path d="${linea('temp_ambiente')}" fill="none" stroke="#c8792b" stroke-width="2"/><path d="${linea('temp_piel')}" fill="none" stroke="#2f6b46" stroke-width="2.5"/>`;
+}
+const roGraf = new ResizeObserver(() => { if (ultimasLecturas) grafica(ultimasLecturas); });
+roGraf.observe($('fGraf'));
+
+/* ---------- Actualización automática cada minuto ---------- */
+setInterval(() => { if (!$('panel').classList.contains('oculto')) cargar(); }, 60000);
+}
+</script>
+</body>
+</html>
