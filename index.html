@@ -131,6 +131,7 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
       <a href="#ajustes" data-tab="ajustes">Ajustes</a>
     </nav>
   </header>
+  <div id="sinFincas" class="oculto" style="background:#f8ead9;color:#6b4a1f;padding:12px 20px;font-weight:500">Todavía no tienes fincas asignadas. Cuando el administrador te asigne una, aparecerá aquí. Mientras tanto puedes completar tu cuenta y activar los avisos.</div>
   <div id="suspendida" class="oculto">Esta finca tiene la suscripción suspendida. Los datos se siguen guardando; comunícate con SMG para reactivarla.</div>
 
 <!-- ===== Pestaña MAPA ===== -->
@@ -647,6 +648,8 @@ async function iniciarPanel() {
   if (fincaId) $('selFinca').value = fincaId;
   prepararFiltros();
   $('otQuien').value = esAdmin ? 'todas' : 'mias';
+  $('sinFincas').classList.toggle('oculto', !!fincaId);
+  if (!fincaId) { document.querySelectorAll('nav.tabs a:not([data-tab=ajustes])').forEach(a => a.classList.add('oculto')); $('selFinca').classList.add('oculto'); try { localStorage.setItem('smg_ajsec', 'cuenta'); } catch {} seccionAj = 'cuenta'; irA('ajustes'); return; }
   await cambiarFinca();
   irA(location.hash.slice(1) || 'mapa');
 }
@@ -1979,7 +1982,9 @@ function hojaInvitarTecnico() {
   abrirHoja('Invitar técnico', `<form id="formTec" class="form">
     <label class="ancho">Correo<input id="tecEmail" type="email" required placeholder="tecnico@ejemplo.com"></label>
     <label class="ancho">Nombre<input id="tecNombre" placeholder="Nombre y apellido"></label>
-    <div class="ancho" style="display:grid;gap:8px"><span style="font-weight:500;font-size:14px">Fincas que atenderá</span><div id="tecFincas" style="display:grid;gap:8px">${checksFincas([fincaId])}</div></div>
+    <div class="ancho" style="display:grid;gap:8px"><span style="font-weight:500;font-size:14px">Fincas que atenderá (opcional)</span>
+      <span class="muted" style="font-size:13px">Puedes dejarlas todas sin marcar y asignarlas después con «Fincas que atiende». Sin fincas, el técnico puede entrar pero no ve datos ni recibe órdenes.</span>
+      <div id="tecFincas" style="display:grid;gap:8px">${checksFincas([])}</div></div>
     <button class="ancho">Crear invitación</button><div class="ancho" id="resTec"></div></form>`);
   $('formTec').onsubmit = async e => {
     e.preventDefault();
