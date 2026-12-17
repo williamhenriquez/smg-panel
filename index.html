@@ -977,8 +977,8 @@ async function mostrarPestana(p) {
     const prom = k => { const v = H.filter(r => r[k] != null).map(r => Number(r[k])); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
     const nLect = H.reduce((s, r) => s + Number(r.lecturas || 0), 0);
     const paso = H.length > 1 ? (new Date(H[H.length - 1].medido_en) - new Date(H[0].medido_en)) / (H.length - 1) / 60000 : 15;
-    const diasRango = Math.max(1, (hasta - desde) / 864e5);
-    const pasoTxt = paso <= 20 ? 'cada lectura' : paso < 120 ? `promedios cada ${Math.round(paso)} min` : `promedios cada ${Math.round(paso / 60)} h`;
+    const diasRango = H.length > 1 ? (new Date(H[H.length - 1].medido_en) - new Date(H[0].medido_en)) / 864e5 : 0;   // días con datos
+    const pasoTxt = paso <= 20 ? 'una por lectura' : paso < 120 ? `promedios cada ${Math.round(paso)} min` : `promedios cada ${Math.round(paso / 60)} h`;
     C.innerHTML = `${rangoHtml('ubicacion', [['1', '24 h'], ['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '1 año']])}
       ${error ? `<p class="msg">${esc(error.message)}</p>` : ''}
       <div class="datos">
