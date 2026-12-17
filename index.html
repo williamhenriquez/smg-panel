@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SMG · Panel del ganadero</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4d32">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
@@ -91,7 +96,7 @@ nav.tabs .n{background:var(--rojo);color:#fff;border-radius:99px;font-size:12px;
 @media(max-width:700px){
   header .usr span{display:none}
   nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--verde);justify-content:space-around;padding:0 0 env(safe-area-inset-bottom);z-index:1001}
-  nav.tabs a{flex:1;justify-content:center;border-bottom:0;border-top:3px solid transparent;padding:12px 4px}
+  nav.tabs a{flex:1;justify-content:center;border-bottom:0;border-top:3px solid transparent;padding:12px 2px;font-size:13px;gap:4px}
   nav.tabs a.activa{border-top-color:var(--tierra)}
   body.con-panel{padding-bottom:64px}
 }
@@ -120,7 +125,9 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
     <nav class="tabs" aria-label="Secciones">
       <a href="#mapa" data-tab="mapa">Mapa <span class="n oculto" id="navAlertas"></span></a>
       <a href="#hato" data-tab="hato">Hato</a>
+      <a href="#agenda" data-tab="agenda">Agenda <span class="n oculto" id="navAgenda"></span></a>
       <a href="#pesajes" data-tab="pesajes">Pesajes <span class="n oculto" id="navSinId"></span></a>
+      <a href="#ajustes" data-tab="ajustes">Ajustes</a>
     </nav>
   </header>
   <div id="suspendida" class="oculto">Esta finca tiene la suscripción suspendida. Los datos se siguen guardando; comunícate con SMG para reactivarla.</div>
@@ -129,7 +136,8 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
 <style>
 #alertas{display:grid;gap:8px}
 .alerta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:#fff;border:1px solid var(--linea);border-left:5px solid var(--tierra);border-radius:0 10px 10px 0;padding:8px 12px}
-.alerta.retiro,.alerta.fuera_de_zona{border-left-color:var(--rojo)}
+.alerta.retiro,.alerta.fuera_de_zona,.alerta.movimiento_nocturno,.alerta.inmovil{border-left-color:var(--rojo)}
+.alerta.celo{border-left-color:#8a4f14}
 .alerta .tipo{font-weight:600}
 .alerta .der{margin-left:auto;display:flex;gap:6px}
 .alerta button{min-height:36px;font-size:14px;padding:0 12px}
@@ -214,7 +222,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
   <main id="tab-hato" class="oculto">
     <div class="tarjeta">
       <div class="tit"><h2 id="tituloHato">Hato</h2>
-        <div class="der"><button class="sec" id="btnLimpiar">Limpiar filtros</button><button class="solo-dueno" id="btnNuevo">+ Agregar animal</button></div>
+        <div class="der"><button class="sec" id="btnCsvHato">Descargar (Excel)</button><button class="sec" id="btnLimpiar">Limpiar filtros</button><button class="solo-dueno" id="btnNuevo">+ Agregar animal</button></div>
       </div>
       <details id="cajaFiltros"><summary>Filtros</summary>
       <div class="filtros">
@@ -264,9 +272,94 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
         <div class="barras" id="barrasGdp"></div>
       </div>
       <div class="tarjeta">
-        <div class="tit"><h2>Última sesión de pesaje</h2></div>
+        <div class="tit"><h2>Última sesión de pesaje</h2><div class="der"><button class="sec" id="btnCsvPesajes">Descargar 60 días (Excel)</button></div></div>
         <div class="scroll"><table class="stack"><thead><tr><th>Animal</th><th>Hora</th><th class="num">Peso</th><th class="num">Cambio</th></tr></thead><tbody id="cuerpoSesion"></tbody></table></div>
       </div>
+    </div>
+  </main>
+
+<!-- ===== Pestaña AGENDA ===== -->
+<style>
+.grupo h3{font-size:15px;padding:12px 16px 4px;color:var(--gris);font-family:Inter,sans-serif;font-weight:600}
+.item{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 16px;border-top:1px solid var(--linea);cursor:pointer}
+.item:hover{background:var(--pasto)}
+.item .f{font-weight:600;font-variant-numeric:tabular-nums}
+.item .d{grid-column:2/4;color:var(--gris);font-size:13px}
+.item.vencido .f{color:var(--rojo)}
+.item .chip{justify-self:start}
+@media(max-width:600px){.item{grid-template-columns:90px minmax(0,1fr)}.item .chip{grid-column:2}}
+</style>
+  <main id="tab-agenda" class="oculto">
+    <div class="tarjeta">
+      <div class="tit"><h2>Agenda de la finca</h2><span class="muted" style="font-size:13px">Partos probables y próximas dosis. Se llena sola con lo que registras en «Salud y reproducción».</span></div>
+      <div id="listaAgenda"></div>
+    </div>
+  </main>
+
+<!-- ===== Pestaña AJUSTES ===== -->
+<style>
+.seccion{display:grid;gap:12px;padding:16px}
+.seccion p{margin:0}
+.filas{list-style:none;margin:0;padding:0}
+.filas li{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 16px;border-top:1px solid var(--linea)}
+.filas li .nom{flex:1;min-width:180px}
+.filas li button,.filas li select{min-height:36px;font-size:14px;width:auto}
+.llave{background:#f8ead9;border:1px solid #e9c99d;border-radius:10px;padding:12px 14px;display:grid;gap:8px}
+.llave code{font-size:15px;word-break:break-all;background:#fff;padding:8px;border-radius:6px}
+.estado-avisos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+</style>
+  <main id="tab-ajustes" class="oculto">
+    <div class="tarjeta">
+      <div class="tit"><h2>Avisos en este teléfono</h2></div>
+      <div class="seccion">
+        <p class="muted" id="txtAvisos">Recibe las alertas al instante aunque el panel esté cerrado.</p>
+        <div class="estado-avisos">
+          <button id="btnAvisos">Activar avisos</button>
+          <button class="sec oculto" id="btnProbarAviso">Enviar aviso de prueba</button>
+          <button class="sec oculto" id="btnQuitarAvisos">Desactivar en este teléfono</button>
+          <button class="sec oculto" id="btnInstalar">Instalar la app</button>
+        </div>
+        <p class="muted" style="font-size:13px" id="notaIphone">En iPhone: abre esta página en Safari, toca Compartir → «Agregar a pantalla de inicio», abre la app desde el ícono y activa los avisos ahí.</p>
+        <div id="msgAvisos" class="msg" role="status"></div>
+      </div>
+    </div>
+
+    <div class="tarjeta solo-dueno">
+      <div class="tit"><h2>Equipo de la finca</h2></div>
+      <ul class="filas" id="listaEquipo"></ul>
+      <form id="formInvitar" class="seccion form" style="border-top:1px solid var(--linea)">
+        <label>Correo<input id="invEmail" type="email" required placeholder="correo@ejemplo.com"></label>
+        <label>Nombre<input id="invNombre" placeholder="Nombre y apellido"></label>
+        <label>Rol<select id="invRol"><option value="empleado">Empleado (solo mira y registra eventos)</option><option value="dueno">Dueño (administra la finca)</option></select></label>
+        <button style="align-self:end">Invitar</button>
+        <div class="ancho" id="resInvitar"></div>
+      </form>
+    </div>
+
+    <div class="tarjeta solo-admin">
+      <div class="tit"><h2>Fincas</h2><span class="chip tierra">Administrador</span></div>
+      <ul class="filas" id="listaFincas"></ul>
+      <form id="formFinca" class="seccion form" style="border-top:1px solid var(--linea)">
+        <label>Nombre de la finca<input id="fNombreF" required></label>
+        <label>Propietario<input id="fProp"></label>
+        <label>Municipio<input id="fMuni"></label>
+        <label>Teléfono<input id="fTel" inputmode="tel"></label>
+        <button class="ancho">Crear finca</button>
+      </form>
+    </div>
+
+    <div class="tarjeta solo-admin">
+      <div class="tit"><h2>Equipos (collares, bases y básculas)</h2><span class="chip tierra">Administrador</span>
+        <div class="der"><select id="filtroEquipos" aria-label="Filtrar equipos" style="width:auto;min-height:38px"><option value="">Todos</option><option value="sin">Sin finca (inventario)</option><option value="finca">De la finca seleccionada</option></select></div></div>
+      <form id="formEquipo" class="seccion form">
+        <label>Serial<input id="eqSerial" required placeholder="SMG-C-0011"></label>
+        <label>Tipo<select id="eqTipo"><option value="collar">Collar</option><option value="base">Estación base</option><option value="pesaje">Báscula</option><option value="repetidor">Repetidor</option></select></label>
+        <label>Finca<select id="eqFinca"></select></label>
+        <label>ID del chip (opcional)<input id="eqUid" placeholder="UID del STM32"></label>
+        <button class="ancho">Dar de alta</button>
+        <div class="ancho" id="resEquipo"></div>
+      </form>
+      <div class="scroll"><table class="stack"><thead><tr><th>Serial</th><th>Tipo</th><th>Finca</th><th>Animal</th><th>Estado</th><th>Batería</th><th>Último contacto</th><th></th></tr></thead><tbody id="cuerpoEquipos"></tbody></table></div>
     </div>
   </main>
 </div>
@@ -351,13 +444,13 @@ const PROPOSITOS = { leche: 'Leche', carne: 'Carne', doble: 'Doble propósito', 
 const SEXOS = { hembra: 'Hembra', macho: 'Macho' };
 const EVENTOS = { vacuna: 'Vacuna', desparasitacion: 'Desparasitación', tratamiento: 'Tratamiento', celo: 'Celo', inseminacion: 'Inseminación',
   monta: 'Monta', diagnostico_prenez: 'Diagnóstico de preñez', parto: 'Parto', aborto: 'Aborto', destete: 'Destete', venta: 'Venta', muerte: 'Muerte', otro: 'Otro' };
-const NOMBRE_ALERTA = { retiro: 'Collar cortado o abierto', bateria_baja: 'Batería baja', sin_senal: 'Sin señal', temperatura: 'Temperatura fuera de lo normal', fuera_de_zona: 'Fuera de la zona' };
+const NOMBRE_ALERTA = { retiro: 'Collar cortado o abierto', bateria_baja: 'Batería baja', sin_senal: 'Sin señal', temperatura: 'Temperatura alta', fuera_de_zona: 'Fuera de la zona', movimiento_nocturno: 'Movimiento de noche', inmovil: 'Animal inmóvil', celo: 'Posible celo' };
 const EDADES = { '': 'Todas', '0-11': 'Menos de 1 año', '12-23': '1 a 2 años', '24-59': '2 a 5 años', '60-999': 'Más de 5 años' };
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const opciones = (obj, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
 
 /* ---------- Estado ---------- */
-let fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, usuarioActivo = null;
+let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, usuarioActivo = null;
 let seleccion = null, ultimasLecturas = null, orden = { col: 'arete', dir: 1 }, filtroCat = '';
 let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capaZonas = L.layerGroup(), capas, primeraVista = true, dibujo = null, zonaNueva = null;
 
@@ -441,36 +534,43 @@ async function cambiarFinca() {
     esDueno = data?.rol === 'dueno';
   }
   document.querySelectorAll('.solo-dueno').forEach(b => b.classList.toggle('oculto', !esDueno));
+  document.querySelectorAll('.solo-admin').forEach(b => b.classList.toggle('oculto', !esAdmin));
+  $('invRol').querySelector('[value=dueno]').disabled = !esAdmin;
   $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
   await cargar();
 }
 
 async function cargar() {
   if (!fincaId) return;
-  const [h, a, z, s] = await Promise.all([
+  const [h, a, z, s, ag] = await Promise.all([
     sb.from('estado_hato').select('*').eq('finca_id', fincaId),
     sb.from('alertas').select('id, tipo, mensaje, creada_en, animal_id, animales(nombre, arete)').eq('finca_id', fincaId).is('atendida_en', null).order('creada_en', { ascending: false }),
     sb.from('zonas').select('id, nombre, geojson, activa').eq('finca_id', fincaId).order('creado_en'),
-    sb.from('pesajes').select('id', { count: 'exact', head: true }).eq('finca_id', fincaId).is('animal_id', null)
+    sb.from('pesajes').select('id', { count: 'exact', head: true }).eq('finca_id', fincaId).is('animal_id', null),
+    sb.from('agenda').select('*').eq('finca_id', fincaId).order('fecha')
   ]);
+  agenda = ag.data || [];
   hato = h.data || []; alertas = a.data || []; zonas = z.data || [];
   const sinId = s.count || 0;
   $('navAlertas').textContent = alertas.length; $('navAlertas').classList.toggle('oculto', !alertas.length);
   $('navSinId').textContent = sinId; $('navSinId').classList.toggle('oculto', !sinId);
-  pintarCifras(); pintarAlertas(); pintarListaMini(); pintarMapa(); pintarZonas(); actualizarLotes(); pintarHato();
+  pintarCifras(); pintarAlertas(); pintarListaMini(); pintarMapa(); pintarZonas(); actualizarLotes(); pintarHato(); pintarAgenda();
+  if (vistaActual === 'ajustes') cargarAjustes();
   if (vistaActual === 'pesajes') cargarPesajes();
   if (seleccion && !$('ficha').classList.contains('oculto')) pintarCabFicha();
 }
 
 /* ---------- Navegación por pestañas ---------- */
 let vistaActual = 'mapa';
+const TABS = ['mapa', 'hato', 'agenda', 'pesajes', 'ajustes'];
 function irA(tab) {
-  if (!['mapa', 'hato', 'pesajes'].includes(tab)) tab = 'mapa';
+  if (!TABS.includes(tab)) tab = 'mapa';
   vistaActual = tab;
-  for (const t of ['mapa', 'hato', 'pesajes']) $('tab-' + t).classList.toggle('oculto', t !== tab);
+  for (const t of TABS) $('tab-' + t).classList.toggle('oculto', t !== tab);
   document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('activa', a.dataset.tab === tab));
   if (tab === 'mapa') setTimeout(() => mapa.invalidateSize(), 50);
   if (tab === 'pesajes') cargarPesajes();
+  if (tab === 'ajustes') cargarAjustes();
 }
 addEventListener('hashchange', () => irA(location.hash.slice(1)));
 
@@ -769,9 +869,16 @@ async function mostrarPestana(p) {
       ['Propósito', PROPOSITOS[a.proposito] || '–'], ['Color', a.color || '–'], ['Peso actual', kg(a.peso_actual)], ['Ganancia diaria', gdpTxt(a.gdp_kg)],
       ['Collar', a.collar || 'sin collar'], ['Batería del collar', b == null ? '–' : b + ' %'], ['RFID', a.rfid || 'sin RFID'], ['Última señal', hace(a.medido_en)],
       ['Madre', madre ? `${madre.nombre || ''} · ${madre.arete}` : '–'], ['Crías', hijos.length ? hijos.map(h => h.nombre || h.arete).join(', ') : '–']];
+    const parto = agenda.find(x => x.animal_id === a.animal_id && x.tipo === 'parto');
+    if (parto) D.unshift(['Parto probable', fecha(parto.fecha)]);
     C.innerHTML = `<div class="datos">${D.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
       ${a.notas ? `<div><b>Notas</b><p style="margin:4px 0 0">${esc(a.notas)}</p></div>` : ''}
-      <div class="filaBotones">${esDueno ? '<button id="btnEditar">Editar datos</button>' : ''}<button class="sec" id="btnVerMapa">Ver en el mapa</button></div>`;
+      <div class="filaBotones">${esDueno ? '<button id="btnEditar">Editar datos</button>' : ''}<button class="sec" id="btnVerMapa">Ver en el mapa</button></div>
+      ${esDueno ? `<div><h3 style="font-size:15px;margin-bottom:6px">Collar</h3><div class="form">
+        <label>Poner o cambiar collar<select id="selCollar"><option value="">Cargando…</option></select></label>
+        <div class="filaBotones" style="align-self:end"><button id="btnAsignar">Asignar</button>${a.collar ? '<button class="peligro" id="btnQuitarCollar">Quitar collar</button>' : ''}</div>
+        <div class="msg ancho" id="msgCollar"></div></div></div>` : ''}`;
+    if (esDueno) prepararCollar(a);
     $('btnEditar')?.addEventListener('click', () => mostrarPestana('editar'));
     $('btnVerMapa').addEventListener('click', () => { const id = a.animal_id; cerrarFicha(); verEnMapa(id); });
   }
@@ -796,22 +903,24 @@ async function mostrarPestana(p) {
   }
   if (p === 'salud') {
     C.innerHTML = '<p class="muted">Cargando…</p>';
-    const { data } = await sb.from('eventos').select('id, tipo, fecha, detalle, costo').eq('animal_id', a.animal_id).order('fecha', { ascending: false });
+    const { data } = await sb.from('eventos').select('id, tipo, fecha, detalle, costo, proxima_fecha').eq('animal_id', a.animal_id).order('fecha', { ascending: false });
     if (pestanaFicha !== 'salud') return;
     C.innerHTML = `<form id="formEvento" class="form">
         <label>Tipo<select id="evTipo">${opciones(EVENTOS)}</select></label>
         <label>Fecha<input id="evFecha" type="date" value="${hoyLocal()}" required></label>
         <label class="ancho">Detalle<input id="evDetalle" placeholder="Producto, dosis, resultado, veterinario…"></label>
         <label>Costo (RD$)<input id="evCosto" type="number" step="0.01" min="0"></label>
-        <button style="align-self:end">Registrar</button>
+        <label>Próxima dosis o revisión (opcional)<input id="evProxima" type="date"></label>
+        <button class="ancho">Registrar</button>
       </form>
       <ul class="eventos">${(data || []).map(ev => `<li><span class="f">${esc(fecha(ev.fecha))}</span><span class="t">${esc(EVENTOS[ev.tipo] || ev.tipo)}</span>
         ${esDueno ? `<button class="peligro" data-evdel="${esc(ev.id)}">Borrar</button>` : '<span></span>'}
-        <span class="d">${esc(ev.detalle || '')}${ev.costo != null ? ' · RD$ ' + esc(Number(ev.costo).toLocaleString('es-DO')) : ''}</span></li>`).join('') || '<li class="vacio" style="display:block">Sin eventos registrados.</li>'}</ul>`;
+        <span class="d">${esc(ev.detalle || '')}${ev.costo != null ? ' · RD$ ' + esc(Number(ev.costo).toLocaleString('es-DO')) : ''}${ev.proxima_fecha ? ' · próxima: ' + esc(fecha(ev.proxima_fecha)) : ''}</span></li>`).join('') || '<li class="vacio" style="display:block">Sin eventos registrados.</li>'}</ul>`;
     $('formEvento').addEventListener('submit', async e => {
       e.preventDefault();
       const { error } = await sb.from('eventos').insert({ finca_id: fincaId, animal_id: a.animal_id, tipo: $('evTipo').value, fecha: $('evFecha').value,
-        detalle: $('evDetalle').value.trim() || null, costo: $('evCosto').value ? Number($('evCosto').value) : null });
+        detalle: $('evDetalle').value.trim() || null, costo: $('evCosto').value ? Number($('evCosto').value) : null, proxima_fecha: $('evProxima').value || null });
+      if (!error) cargar();
       if (!error && ['parto', 'diagnostico_prenez', 'aborto'].includes($('evTipo').value) && esDueno) {
         const nuevo = { parto: 'lactando', aborto: 'vacia', diagnostico_prenez: /neg/i.test($('evDetalle').value) ? 'vacia' : 'prenada' }[$('evTipo').value];
         await sb.from('animales').update({ estado_reproductivo: nuevo }).eq('id', a.animal_id); await cargar(); pintarCabFicha();
@@ -910,6 +1019,238 @@ function grafica(svg, series, unidad) {
   svg.innerHTML = ejes + series.map(s => s.pts.length ? `<path d="${s.pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="${s.color}" stroke-width="2.5"/>`
     + (s.pts.length < 40 ? s.pts.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${s.color}"/>`).join('') : '') : '').join('');
 }
+
+/* ---------- AGENDA ---------- */
+function pintarAgenda() {
+  const hoy = hoyLocal(), en30 = new Date(Date.now() + 30 * 864e5);
+  const lim = `${en30.getFullYear()}-${String(en30.getMonth() + 1).padStart(2, '0')}-${String(en30.getDate()).padStart(2, '0')}`;
+  const grupos = [['Vencido', agenda.filter(x => x.fecha < hoy)], ['Próximos 30 días', agenda.filter(x => x.fecha >= hoy && x.fecha <= lim)], ['Más adelante', agenda.filter(x => x.fecha > lim)]];
+  const urg = grupos[0][1].length + agenda.filter(x => x.fecha >= hoy && x.fecha <= lim && (new Date(x.fecha) - new Date(hoy)) / 864e5 <= 7).length;
+  $('navAgenda').textContent = urg; $('navAgenda').classList.toggle('oculto', !urg);
+  const NOM = { parto: 'Parto probable', ...EVENTOS };
+  $('listaAgenda').innerHTML = grupos.filter(g => g[1].length).map(([t, l], i) => `<div class="grupo"><h3>${t} · ${l.length}</h3>
+    ${l.map(x => `<div class="item ${i === 0 ? 'vencido' : ''}" data-id="${esc(x.animal_id)}"><span class="f">${esc(fecha(x.fecha))}</span>
+      <span><b>${esc(x.nombre || '')}</b> <span class="muted">· ${esc(x.arete || '')}</span></span>
+      <span class="chip ${x.tipo === 'parto' ? 'tierra' : ''}">${esc(x.tipo === 'parto' ? 'Parto probable' : 'Próxima: ' + (NOM[x.tipo] || x.tipo).toLowerCase())}</span>
+      <span class="d">${esc(x.detalle || '')}</span></div>`).join('')}</div>`).join('')
+    || '<div class="vacio">Nada pendiente. Al registrar una inseminación o monta en una vaca preñada, o una próxima dosis, aparece aquí.</div>';
+}
+$('listaAgenda').addEventListener('click', e => { const f = e.target.closest('[data-id]'); if (f) abrirFicha(f.dataset.id, 'salud'); });
+
+/* ---------- COLLAR EN LA FICHA ---------- */
+async function prepararCollar(a) {
+  let q = sb.from('dispositivos').select('serial, finca_id').eq('tipo', 'collar').neq('estado', 'baja').order('serial');
+  q = esAdmin ? q.or(`finca_id.eq.${fincaId},finca_id.is.null`) : q.eq('finca_id', fincaId);
+  const [{ data: cols }, { data: asig }] = await Promise.all([q, sb.from('asignaciones').select('dispositivo_id, dispositivos(serial)').is('hasta', null)]);
+  const ocupados = new Set((asig || []).map(x => x.dispositivos?.serial));
+  const libres = (cols || []).filter(c => !ocupados.has(c.serial));
+  if (!$('selCollar')) return;
+  $('selCollar').innerHTML = `<option value="">${libres.length ? 'Elige un collar libre' : 'No hay collares libres'}</option>` +
+    libres.map(c => `<option value="${esc(c.serial)}">${esc(c.serial)}${c.finca_id ? '' : ' (inventario)'}</option>`).join('');
+  $('btnAsignar').onclick = async () => {
+    if (!$('selCollar').value) { $('selCollar').focus(); return; }
+    const { error } = await sb.rpc('asignar_collar', { p_serial: $('selCollar').value, p_animal: a.animal_id });
+    if (error) { $('msgCollar').textContent = error.message; return; }
+    await cargar(); mostrarPestana('resumen');
+  };
+  if ($('btnQuitarCollar')) $('btnQuitarCollar').onclick = async e => {
+    const b = e.target; if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    const { error } = await sb.rpc('quitar_collar', { p_animal: a.animal_id });
+    if (error) { $('msgCollar').textContent = error.message; return; }
+    await cargar(); mostrarPestana('resumen');
+  };
+}
+
+/* ---------- AJUSTES ---------- */
+async function cargarAjustes() {
+  estadoAvisos();
+  if (esDueno && fincaId) {
+    const { data, error } = await sb.rpc('miembros_de_finca', { p_finca: fincaId });
+    $('listaEquipo').innerHTML = error ? `<li class="muted">${esc(error.message)}</li>` : (data || []).map(m => `<li>
+      <span class="nom"><b>${esc(m.nombre || m.email)}</b><br><span class="muted" style="font-size:13px">${esc(m.email)} · ${m.ultimo_acceso ? 'entró ' + esc(hace(m.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
+      <span class="chip ${m.rol === 'dueno' ? 'tierra' : ''}">${m.rol === 'dueno' ? 'Dueño' : 'Empleado'}</span>
+      ${(esAdmin || m.rol === 'empleado') ? `<button class="sec" data-clave="${esc(m.email)}">Enlace de contraseña</button><button class="peligro" data-quitar="${esc(m.usuario_id)}">Quitar</button>` : ''}</li>`).join('')
+      || '<li class="muted">Nadie más tiene acceso a esta finca todavía.</li>';
+  }
+  if (esAdmin) { pintarFincas(); cargarEquipos(); }
+}
+$('listaEquipo').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.quitar) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro?'; return; }
+    const { error } = await sb.rpc('quitar_miembro', { p_finca: fincaId, p_usuario: b.dataset.quitar });
+    if (error) alertaPeq(error.message); cargarAjustes();
+  }
+  if (b.dataset.clave) {
+    b.disabled = true;
+    const { data, error } = await sb.functions.invoke('invitar', { body: { accion: 'clave', email: b.dataset.clave, finca_id: fincaId } });
+    b.disabled = false;
+    mostrarEnlace($('resInvitar'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Entra a este enlace para poner tu nueva contraseña del panel SMG:');
+  }
+});
+async function errorDe(error) { try { return (await error.context.json()).error || error.message; } catch { return error.message; } }
+function alertaPeq(t) { $('msgAvisos').textContent = t; }
+function mostrarEnlace(caja, enlace, error, texto) {
+  if (error) { caja.innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
+  if (!enlace) { caja.innerHTML = '<p style="color:var(--verde)">Listo: ya tenía cuenta y ahora tiene acceso a esta finca. Puede entrar con su contraseña de siempre.</p>'; return; }
+  const msg = `${texto} ${enlace}`;
+  caja.innerHTML = `<div class="llave"><b>Envíale este enlace (sirve una sola vez y vence en 24 horas):</b><code>${esc(enlace)}</code>
+    <div class="filaBotones"><button type="button" class="sec" data-copiar>Copiar mensaje</button><a class="chip" style="min-height:40px;padding:0 14px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a></div></div>`;
+  caja.querySelector('[data-copiar]').onclick = async ev => { try { await navigator.clipboard.writeText(msg); ev.target.textContent = 'Copiado'; } catch { ev.target.textContent = 'Cópialo a mano'; } };
+}
+$('formInvitar').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = e.submitter; b.disabled = true;
+  const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('invEmail').value, nombre: $('invNombre').value.trim() || null, finca_id: fincaId, rol: $('invRol').value } });
+  b.disabled = false;
+  const finca = fincas.find(f => f.id === fincaId)?.nombre || 'la finca';
+  mostrarEnlace($('resInvitar'), error ? null : data?.enlace, error ? await errorDe(error) : null, `Te invito al panel de SMG de ${finca}. Entra aquí para crear tu contraseña:`);
+  if (!error) { $('invEmail').value = ''; $('invNombre').value = ''; cargarAjustes(); }
+});
+
+function pintarFincas() {
+  $('listaFincas').innerHTML = fincas.map(f => `<li><span class="nom"><b>${esc(f.nombre)}</b> <span class="muted">· ${esc(f.municipio || '')}</span></span>
+    <span class="chip ${f.estado === 'activa' ? '' : 'rojo'}">${f.estado === 'activa' ? 'Activa' : 'Suspendida'}</span>
+    <button class="sec" data-estado="${esc(f.id)}">${f.estado === 'activa' ? 'Suspender' : 'Reactivar'}</button></li>`).join('');
+  $('eqFinca').innerHTML = '<option value="">Inventario (sin finca)</option>' + fincas.map(f => `<option value="${esc(f.id)}" ${f.id === fincaId ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('');
+}
+$('listaFincas').addEventListener('click', async e => {
+  const b = e.target.closest('[data-estado]'); if (!b) return;
+  const f = fincas.find(x => x.id === b.dataset.estado);
+  if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = f.estado === 'activa' ? '¿Suspender? Toca otra vez' : '¿Reactivar? Toca otra vez'; return; }
+  await sb.from('fincas').update({ estado: f.estado === 'activa' ? 'suspendida' : 'activa' }).eq('id', f.id);
+  await recargarFincas();
+});
+async function recargarFincas() {
+  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
+  fincas = data || [];
+  $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('');
+  $('selFinca').value = fincaId; pintarFincas();
+  $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
+}
+$('formFinca').addEventListener('submit', async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim() || null;
+  const { error } = await sb.from('fincas').insert({ nombre: v('fNombreF'), propietario: v('fProp'), municipio: v('fMuni'), telefono: v('fTel') });
+  if (error) { alert(error.message); return; }
+  e.target.reset(); await recargarFincas();
+});
+
+async function cargarEquipos() {
+  const filtro = $('filtroEquipos').value;
+  let q = sb.from('dispositivos').select('id, serial, tipo, finca_id, estado, bateria_mv, ultimo_contacto').order('tipo').order('serial');
+  if (filtro === 'sin') q = q.is('finca_id', null);
+  if (filtro === 'finca') q = q.eq('finca_id', fincaId);
+  const [{ data }, { data: asig }] = await Promise.all([q, sb.from('asignaciones').select('dispositivo_id, animales(nombre, arete)').is('hasta', null)]);
+  const animalDe = Object.fromEntries((asig || []).map(x => [x.dispositivo_id, x.animales]));
+  const TIP = { collar: 'Collar', base: 'Base', pesaje: 'Báscula', repetidor: 'Repetidor' };
+  const EST = { inventario: 'Inventario', instalado: 'Instalado', reparacion: 'En reparación', baja: 'De baja' };
+  $('cuerpoEquipos').innerHTML = (data || []).map(d => {
+    const an = animalDe[d.id], b = pctBat(d.bateria_mv);
+    return `<tr><td data-l="Serial"><b>${esc(d.serial)}</b></td><td data-l="Tipo">${TIP[d.tipo] || esc(d.tipo)}</td>
+      <td data-l="Finca">${esc(fincas.find(f => f.id === d.finca_id)?.nombre || 'Inventario')}</td>
+      <td data-l="Animal">${an ? esc(`${an.arete} · ${an.nombre || ''}`) : '–'}</td>
+      <td data-l="Estado"><select data-est="${esc(d.id)}" aria-label="Estado de ${esc(d.serial)}">${Object.entries(EST).map(([k, t]) => `<option value="${k}" ${d.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
+      <td data-l="Batería" class="num">${b == null ? '–' : b + ' %'}</td><td data-l="Último contacto">${esc(hace(d.ultimo_contacto))}</td>
+      <td>${['base', 'pesaje'].includes(d.tipo) ? `<button class="sec" data-llave="${esc(d.serial)}">Nueva llave</button>` : ''}</td></tr>`;
+  }).join('') || '<tr><td colspan="8" class="vacio">Sin equipos.</td></tr>';
+}
+$('filtroEquipos').addEventListener('change', cargarEquipos);
+$('cuerpoEquipos').addEventListener('change', async e => {
+  const s = e.target.closest('[data-est]'); if (!s) return;
+  const { error } = await sb.from('dispositivos').update({ estado: s.value }).eq('id', s.dataset.est);
+  if (error) alert(error.message);
+});
+$('cuerpoEquipos').addEventListener('click', async e => {
+  const b = e.target.closest('[data-llave]'); if (!b) return;
+  if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? La llave vieja deja de funcionar'; return; }
+  const { data, error } = await sb.rpc('regenerar_llave', { p_serial: b.dataset.llave });
+  mostrarLlave(b.dataset.llave, data, error?.message); cargarEquipos();
+});
+function mostrarLlave(serial, llave, error) {
+  if (error) { $('resEquipo').innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
+  $('resEquipo').innerHTML = llave ? `<div class="llave"><b>Llave de ${esc(serial)}: cópiala ahora en el firmware de la estación. No se vuelve a mostrar.</b><code>${esc(llave)}</code>
+    <button type="button" class="sec" id="btnCopiarLlave">Copiar llave</button></div>` : `<p style="color:var(--verde)">${esc(serial)} dado de alta.</p>`;
+  $('btnCopiarLlave')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(llave); ev.target.textContent = 'Copiada'; } catch { ev.target.textContent = 'Cópiala a mano'; } });
+}
+$('formEquipo').addEventListener('submit', async e => {
+  e.preventDefault();
+  const serial = $('eqSerial').value.trim().toUpperCase();
+  const { data, error } = await sb.rpc('alta_dispositivo', { p_serial: serial, p_tipo: $('eqTipo').value, p_finca: $('eqFinca').value || null, p_uid: $('eqUid').value || null });
+  mostrarLlave(serial, data, error ? (/duplicate|unique/i.test(error.message) ? 'Ya existe un equipo con ese serial.' : error.message) : null);
+  if (!error) { $('eqSerial').value = ''; $('eqUid').value = ''; cargarEquipos(); }
+});
+
+/* ---------- DESCARGAS (CSV que abre Excel) ---------- */
+function descargarCsv(nombre, filas) {
+  const celda = v => { const s = v == null ? '' : String(v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = '\ufeff' + filas.map(f => f.map(celda).join(';')).join('\r\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const nombreFinca = () => (fincas.find(f => f.id === fincaId)?.nombre || 'finca').replace(/[^\p{L}\p{N} _-]/gu, '').trim();
+$('btnCsvHato').addEventListener('click', () => descargarCsv(`Hato ${nombreFinca()} ${hoyLocal()}.csv`,
+  [['Arete', 'Nombre', 'RFID', 'Especie', 'Categoría', 'Sexo', 'Raza', 'Nacimiento', 'Edad (meses)', 'Estado reproductivo', 'Propósito', 'Lote', 'Peso (kg)', 'Ganancia (kg/día)', 'Collar', 'Última señal']]
+    .concat(filtrados().map(a => [a.arete, a.nombre, a.rfid, ESPECIES[a.especie], cap(a.categoria), SEXOS[a.sexo], a.raza, a.fecha_nacimiento, a.edad_meses,
+      ESTADOS[a.estado_reproductivo], PROPOSITOS[a.proposito], a.lote, a.peso_actual, a.gdp_kg, a.collar, a.medido_en ? new Date(a.medido_en).toLocaleString('es-DO') : '']))));
+$('btnCsvPesajes').addEventListener('click', async () => {
+  const desde = new Date(Date.now() - 60 * 864e5).toISOString();
+  const { data } = await sb.from('pesajes').select('medido_en, peso_kg, rfid, origen, animal_id').eq('finca_id', fincaId).gte('medido_en', desde).order('medido_en', { ascending: false });
+  descargarCsv(`Pesajes ${nombreFinca()} ${hoyLocal()}.csv`, [['Fecha', 'Arete', 'Nombre', 'RFID', 'Peso (kg)', 'Origen']].concat((data || []).map(p => {
+    const a = hato.find(x => x.animal_id === p.animal_id) || {};
+    return [new Date(p.medido_en).toLocaleString('es-DO'), a.arete || '', a.nombre || 'Sin identificar', p.rfid, p.peso_kg, p.origen === 'bascula' ? 'Báscula' : 'Manual'];
+  })));
+});
+
+/* ---------- APP INSTALABLE Y AVISOS PUSH ---------- */
+const FN_NOTIFICAR = SUPABASE_URL + '/functions/v1/notificar';
+let registroSW = null, eventoInstalar = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => { registroSW = r; estadoAvisos(); }).catch(() => {});
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); eventoInstalar = e; $('btnInstalar').classList.remove('oculto'); });
+$('btnInstalar').addEventListener('click', async () => { if (!eventoInstalar) return; eventoInstalar.prompt(); await eventoInstalar.userChoice; eventoInstalar = null; $('btnInstalar').classList.add('oculto'); });
+const esIphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const instalada = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+$('notaIphone').classList.toggle('oculto', !esIphone || instalada);
+const b64aBytes = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+
+async function estadoAvisos() {
+  const soporta = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if (!soporta) { $('txtAvisos').textContent = esIphone && !instalada ? 'Para recibir avisos en iPhone primero agrega la app a la pantalla de inicio.' : 'Este navegador no permite avisos. Usa Chrome en Android o la app instalada en iPhone.'; $('btnAvisos').classList.add('oculto'); return; }
+  const sub = await registroSW?.pushManager.getSubscription();
+  const activo = !!sub && Notification.permission === 'granted';
+  $('btnAvisos').classList.toggle('oculto', activo);
+  $('btnProbarAviso').classList.toggle('oculto', !activo);
+  $('btnQuitarAvisos').classList.toggle('oculto', !activo);
+  $('txtAvisos').textContent = activo ? 'Los avisos están activos en este teléfono. Te llegan aunque el panel esté cerrado.'
+    : Notification.permission === 'denied' ? 'Los avisos están bloqueados en este navegador. Actívalos en los permisos del sitio y vuelve a intentar.'
+    : 'Recibe las alertas al instante aunque el panel esté cerrado.';
+}
+$('btnAvisos').addEventListener('click', async () => {
+  $('msgAvisos').textContent = '';
+  try {
+    if (await Notification.requestPermission() !== 'granted') { estadoAvisos(); return; }
+    registroSW = registroSW || await navigator.serviceWorker.ready;
+    const { clave_publica } = await (await fetch(FN_NOTIFICAR)).json();
+    const sub = await registroSW.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(clave_publica) });
+    const j = sub.toJSON();
+    const { error } = await sb.from('suscripciones_push').insert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, dispositivo: navigator.userAgent.slice(0, 120) });
+    if (error && !/duplicate|unique/i.test(error.message)) throw error;
+    estadoAvisos();
+  } catch (e) { $('msgAvisos').textContent = 'No se pudieron activar: ' + (e.message || e); }
+});
+$('btnQuitarAvisos').addEventListener('click', async () => {
+  const sub = await registroSW?.pushManager.getSubscription();
+  if (sub) { await sb.from('suscripciones_push').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+  estadoAvisos();
+});
+$('btnProbarAviso').addEventListener('click', async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch(FN_NOTIFICAR, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ prueba: true }) });
+  const j = await r.json().catch(() => ({}));
+  $('msgAvisos').style.color = j.enviados ? 'var(--verde)' : 'var(--rojo)';
+  $('msgAvisos').textContent = j.enviados ? 'Aviso enviado. Debe aparecer en unos segundos.' : 'No se envió: ' + (j.error || 'no hay dispositivos suscritos');
+});
 
 /* Actualización automática cada minuto */
 setInterval(() => { if (!$('panel').classList.contains('oculto') && !dibujo) cargar(); }, 60000);
