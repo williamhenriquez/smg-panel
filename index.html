@@ -149,6 +149,16 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
 .leyenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .marca-animal{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid #fff;color:#fff;font:600 11px Inter,sans-serif;box-shadow:0 1px 4px #0006}
 .marca-animal.sel{width:38px;height:38px;font-size:13px;border-width:3px;border-color:var(--tierra)}
+.rango{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rango button{min-height:34px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--pasto);color:var(--verde);font-weight:500}
+.rango button.activo{background:var(--verde);color:#fff}
+.rango .pers{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--gris)}
+.rango input{width:auto;min-height:36px}
+.rango button.sec{border-radius:8px;background:#fff;border:1px solid var(--linea)}
+#barraRecorrido{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 16px;background:#f8ead9;border-bottom:1px solid var(--linea)}
+#barraRecorrido input{flex:1;min-width:160px;padding:0;min-height:30px;border:0;background:none}
+#barraRecorrido button{min-height:36px;font-size:14px}
+#recHora{font-variant-numeric:tabular-nums;font-size:14px;min-width:150px}
 #nuevaZona{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#f8ead9;border-bottom:1px solid var(--linea)}
 #nuevaZona input{width:auto;flex:1;min-width:160px}
 #listaMini{list-style:none;margin:0;padding:0;max-height:min(68vh,620px);overflow-y:auto}
@@ -182,6 +192,13 @@ main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
           <input id="nombreZona" class="oculto" placeholder="Nombre de la zona, ej. Potrero norte" aria-label="Nombre de la zona">
           <button id="btnGuardarZona" class="oculto">Guardar zona</button>
           <button class="sec" id="btnCancelarZona">Cancelar</button>
+        </div>
+        <div id="barraRecorrido" class="oculto">
+          <b id="recTitulo"></b>
+          <button class="sec" id="recPlay">Reproducir</button>
+          <input type="range" id="recSlider" min="0" max="0" value="0" aria-label="Momento del recorrido">
+          <span id="recHora"></span>
+          <button class="sec" id="recCerrar">Cerrar recorrido</button>
         </div>
         <div id="mapa" role="region" aria-label="Mapa con la posición de cada animal"></div>
         <div class="leyenda">
@@ -377,7 +394,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 #fichaTabs{display:flex;border-bottom:1px solid var(--linea);overflow-x:auto}
 #fichaTabs button{background:none;color:var(--gris);border-radius:0;border-bottom:3px solid transparent;flex:none}
 #fichaTabs button.activa{color:var(--verde);border-bottom-color:var(--tierra)}
-#fichaCuerpo{overflow-y:auto;flex:1;padding:16px 20px 32px;display:grid;gap:16px;align-content:start}
+#fichaCuerpo{overflow-y:auto;flex:1;padding:16px 20px 32px;display:grid;gap:16px;align-content:start;grid-auto-rows:max-content}
 .datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--linea);border:1px solid var(--linea);border-radius:10px;overflow:hidden}
 .datos div{background:#fff;padding:10px 14px}
 .datos b{display:block;font-size:17px;font-family:Archivo}
@@ -824,7 +841,7 @@ $('barrasGdp').addEventListener('click', e => { const f = e.target.closest('[dat
 $('cuerpoSesion').addEventListener('click', e => { const f = e.target.closest('[data-id]'); if (f) abrirFicha(f.dataset.id, 'peso'); });
 
 /* ---------- FICHA ---------- */
-const PESTANAS = [['resumen', 'Resumen'], ['peso', 'Peso'], ['salud', 'Salud y reproducción'], ['ubicacion', 'Ubicación']];
+const PESTANAS = [['resumen', 'Resumen'], ['peso', 'Peso'], ['salud', 'Salud y reproducción'], ['ubicacion', 'Movimiento']];
 let pestanaFicha = 'resumen';
 function abrirFicha(id, pestana) {
   seleccion = id;
@@ -835,7 +852,7 @@ function abrirFicha(id, pestana) {
   $('btnCerrarFicha').focus();
 }
 function cerrarFicha() {
-  seleccion = null; ultimasLecturas = null; recorrido.clearLayers();
+  seleccion = null; ultimasLecturas = null;
   $('velo').classList.add('oculto'); $('ficha').classList.add('oculto');
   pintarListaMini(); pintarMapa();
 }
@@ -886,14 +903,26 @@ async function mostrarPestana(p) {
     C.innerHTML = '<p class="muted">Cargando…</p>';
     const { data } = await sb.from('pesajes').select('peso_kg, medido_en, origen').eq('animal_id', a.animal_id).order('medido_en');
     if (pestanaFicha !== 'peso') return;
-    const P = data || [];
-    C.innerHTML = `<div class="datos"><div><b>${esc(kg(a.peso_actual))}</b><span>Peso actual</span></div><div><b>${esc(gdpTxt(a.gdp_kg))}</b><span>Ganancia diaria (30 días)</span></div></div>
-      <div><h3 style="font-size:15px;margin-bottom:6px">Evolución del peso</h3><svg class="graf" id="grafPeso" role="img" aria-label="Gráfica del peso"></svg></div>
-      <div class="scroll"><table><thead><tr><th>Fecha</th><th class="num">Peso</th><th>Origen</th></tr></thead><tbody>
-      ${P.slice().reverse().slice(0, 15).map(r => `<tr><td>${esc(fecha(r.medido_en))}</td><td class="num">${esc(kg(r.peso_kg))}</td><td>${r.origen === 'bascula' ? 'Báscula' : 'Manual'}</td></tr>`).join('') || '<tr><td colspan="3" class="vacio">Sin pesajes</td></tr>'}
+    const { desde, hasta } = calcRango(rangos.peso);
+    const P = (data || []).filter(r => new Date(r.medido_en) >= desde && new Date(r.medido_en) <= hasta);
+    const pi = P[0], pf = P[P.length - 1];
+    const dias = P.length > 1 ? (new Date(pf.medido_en) - new Date(pi.medido_en)) / 864e5 : 0;
+    const cambio = P.length > 1 ? pf.peso_kg - pi.peso_kg : null;
+    C.innerHTML = `${rangoHtml('peso', [['todo', 'Todo'], ['30', '30 días'], ['90', '90 días'], ['180', '6 meses'], ['365', '1 año']])}
+      <div class="datos">
+        <div><b>${esc(kg(pi?.peso_kg))}</b><span>Al inicio${pi ? ' · ' + esc(fecha(pi.medido_en)) : ''}</span></div>
+        <div><b>${esc(kg(pf?.peso_kg))}</b><span>Al final${pf ? ' · ' + esc(fecha(pf.medido_en)) : ''}</span></div>
+        <div><b style="color:${cambio < 0 ? 'var(--rojo)' : 'inherit'}">${cambio == null ? '–' : (cambio > 0 ? '+' : '') + cambio.toFixed(1) + ' kg'}</b><span>Cambio en el período</span></div>
+        <div><b>${dias >= 1 ? esc(gdpTxt(cambio / dias)) : '–'}</b><span>Ganancia promedio por día</span></div>
+      </div>
+      <div><h3 style="font-size:15px;margin-bottom:6px">Evolución del peso · ${P.length} pesaje${P.length === 1 ? '' : 's'}</h3><svg class="graf" id="grafPeso" role="img" aria-label="Gráfica del peso"></svg></div>
+      <div class="scroll" style="max-height:320px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th class="num">Peso</th><th class="num">Cambio</th><th>Origen</th></tr></thead><tbody>
+      ${P.map((r, i) => [r, i ? r.peso_kg - P[i - 1].peso_kg : null]).reverse().map(([r, d]) => `<tr><td>${esc(fecha(r.medido_en))}</td><td class="num">${esc(kg(r.peso_kg))}</td>
+        <td class="num" style="color:${d < 0 ? 'var(--rojo)' : 'inherit'}">${d == null ? '–' : (d > 0 ? '+' : '') + d.toFixed(1)}</td><td>${r.origen === 'bascula' ? 'Báscula' : 'Manual'}</td></tr>`).join('') || '<tr><td colspan="4" class="vacio">Sin pesajes en este período</td></tr>'}
       </tbody></table></div>
       ${esDueno ? `<form id="formPeso" class="form"><label>Peso manual (kg)<input id="pesoManual" type="number" step="0.1" min="5" max="1500" required></label>
         <label>Fecha<input id="fechaPeso" type="date" value="${hoyLocal()}" required></label><button class="ancho">Agregar pesaje</button></form>` : ''}`;
+    conectarRango('peso');
     grafica($('grafPeso'), [{ pts: P.map(r => [r.medido_en, Number(r.peso_kg)]), color: '#1f4d32' }], ' kg');
     $('formPeso')?.addEventListener('submit', async e => {
       e.preventDefault();
@@ -937,26 +966,116 @@ async function mostrarPestana(p) {
   }
   if (p === 'ubicacion') {
     C.innerHTML = '<p class="muted">Cargando…</p>';
-    const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
-    const { data } = await sb.from('lecturas').select('medido_en, lat, lon, temp_piel, temp_ambiente, rssi, actividad').eq('animal_id', a.animal_id).gte('medido_en', desde).order('medido_en');
+    const { desde, hasta } = calcRango(rangos.ubicacion);
+    const { data, error } = await sb.rpc('historial_lecturas', { p_animal: a.animal_id, p_desde: desde.toISOString(), p_hasta: hasta.toISOString() });
     if (pestanaFicha !== 'ubicacion') return;
-    ultimasLecturas = data || [];
-    const u = ultimasLecturas[ultimasLecturas.length - 1] || {};
-    C.innerHTML = `<div class="datos"><div><b>${esc(hace(a.medido_en))}</b><span>Última señal</span></div><div><b>${a.temp_piel != null ? esc(a.temp_piel) + ' °C' : '–'}</b><span>Temperatura de piel</span></div>
-        <div><b>${u.temp_ambiente != null ? esc(u.temp_ambiente) + ' °C' : '–'}</b><span>Ambiente</span></div><div><b>${u.rssi != null ? esc(u.rssi) + ' dBm' : '–'}</b><span>Señal de radio</span></div></div>
-      <div><h3 style="font-size:15px;margin-bottom:6px">Temperatura, últimas 24 h</h3><svg class="graf" id="grafTemp" role="img" aria-label="Gráfica de temperatura"></svg>
+    const H = (data || []).map(r => ({ ...r, lat: r.lat == null ? null : Number(r.lat), lon: r.lon == null ? null : Number(r.lon) }));
+    ultimasLecturas = H;
+    const pts = H.filter(r => r.lat != null);
+    let metros = 0;
+    for (let i = 1; i < pts.length; i++) { const d = distM(pts[i - 1], pts[i]); if (d > 5) metros += d; }
+    const prom = k => { const v = H.filter(r => r[k] != null).map(r => Number(r[k])); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const nLect = H.reduce((s, r) => s + Number(r.lecturas || 0), 0);
+    const paso = H.length > 1 ? (new Date(H[H.length - 1].medido_en) - new Date(H[0].medido_en)) / (H.length - 1) / 60000 : 15;
+    const diasRango = Math.max(1, (hasta - desde) / 864e5);
+    const pasoTxt = paso <= 20 ? 'cada lectura' : paso < 120 ? `promedios cada ${Math.round(paso)} min` : `promedios cada ${Math.round(paso / 60)} h`;
+    C.innerHTML = `${rangoHtml('ubicacion', [['1', '24 h'], ['7', '7 días'], ['30', '30 días'], ['90', '90 días'], ['365', '1 año']])}
+      ${error ? `<p class="msg">${esc(error.message)}</p>` : ''}
+      <div class="datos">
+        <div><b>${metros >= 1000 ? (metros / 1000).toFixed(1) + ' km' : Math.round(metros) + ' m'}</b><span>Distancia recorrida (aprox.)</span></div>
+        <div><b>${diasRango > 1.5 ? (metros / 1000 / diasRango).toFixed(1) + ' km' : '–'}</b><span>Promedio por día</span></div>
+        <div><b>${prom('actividad') == null ? '–' : Math.round(prom('actividad'))}</b><span>Actividad promedio</span></div>
+        <div><b>${prom('temp_piel') == null ? '–' : prom('temp_piel').toFixed(1) + ' °C'}</b><span>Piel promedio</span></div>
+      </div>
+      <button id="btnRecorrido" ${pts.length > 1 ? '' : 'disabled'}>Ver y reproducir el recorrido en el mapa</button>
+      <div><h3 style="font-size:15px;margin-bottom:6px">Temperatura</h3><svg class="graf" id="grafTemp" role="img" aria-label="Gráfica de temperatura"></svg>
       <p class="muted" style="font-size:13px;margin:4px 0 0"><span style="color:#1f4d32">━</span> piel del cuello · <span style="color:#c8792b">━</span> ambiente. La piel no es la temperatura interna: sirve para comparar contra el resto del hato.</p></div>
-      <button id="btnRecorrido">Ver recorrido de 24 h en el mapa</button>`;
-    grafica($('grafTemp'), [{ pts: ultimasLecturas.filter(r => r.temp_ambiente != null).map(r => [r.medido_en, Number(r.temp_ambiente)]), color: '#c8792b' },
-      { pts: ultimasLecturas.filter(r => r.temp_piel != null).map(r => [r.medido_en, Number(r.temp_piel)]), color: '#1f4d32' }], '°');
-    $('btnRecorrido').addEventListener('click', () => {
-      const ruta = ultimasLecturas.filter(r => r.lat != null).map(r => [r.lat, r.lon]);
-      const id = a.animal_id; cerrarFicha(); verEnMapa(id);
-      recorrido.clearLayers();
-      if (ruta.length > 1) { const l = L.polyline(ruta, { color: '#c8792b', weight: 3 }); recorrido.addLayer(l); setTimeout(() => mapa.fitBounds(l.getBounds(), { padding: [40, 40] }), 120); }
-    });
+      <div><h3 style="font-size:15px;margin-bottom:6px">Actividad</h3><svg class="graf" id="grafAct" role="img" aria-label="Gráfica de actividad"></svg>
+      <p class="muted" style="font-size:13px;margin:4px 0 0">Picos de actividad fuera de lo normal pueden indicar celo; actividad casi nula por horas, enfermedad o parto.</p></div>
+      <p class="muted" style="font-size:13px;margin:0">${nLect} lecturas en el período, mostradas como ${pasoTxt}.</p>`;
+    conectarRango('ubicacion');
+    grafica($('grafTemp'), [{ pts: H.filter(r => r.temp_ambiente != null).map(r => [r.medido_en, Number(r.temp_ambiente)]), color: '#c8792b' },
+      { pts: H.filter(r => r.temp_piel != null).map(r => [r.medido_en, Number(r.temp_piel)]), color: '#1f4d32' }], '°');
+    grafica($('grafAct'), [{ pts: H.filter(r => r.actividad != null).map(r => [r.medido_en, Number(r.actividad)]), color: '#2f6b46' }], '');
+    $('btnRecorrido').addEventListener('click', () => verRecorrido(a, pts, rangoTexto(rangos.ubicacion, desde, hasta)));
   }
 }
+
+/* Períodos para el historial */
+const rangos = { peso: { p: 'todo' }, ubicacion: { p: '1' } };
+const fechaDe = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function calcRango(r) {
+  if (r.p === 'pers') return { desde: new Date(r.d + 'T00:00'), hasta: new Date(r.h + 'T23:59:59') };
+  if (r.p === 'todo') return { desde: new Date('2000-01-01T00:00'), hasta: new Date() };
+  return { desde: new Date(Date.now() - Number(r.p) * 864e5), hasta: new Date() };
+}
+function rangoTexto(r, desde, hasta) {
+  return r.p === 'pers' ? `${fecha(fechaDe(desde))} al ${fecha(fechaDe(hasta))}` : r.p === '1' ? 'últimas 24 h' : `últimos ${r.p} días`;
+}
+function rangoHtml(clave, botones) {
+  const r = rangos[clave], { desde, hasta } = calcRango(r);
+  return `<div class="rango" data-rango="${clave}">${botones.map(([v, t]) => `<button type="button" class="${r.p === v ? 'activo' : ''}" data-p="${v}">${t}</button>`).join('')}
+    <span class="pers">Desde <input type="date" data-d value="${r.p === 'todo' ? '' : fechaDe(desde)}" max="${hoyLocal()}" aria-label="Desde">
+    hasta <input type="date" data-h value="${fechaDe(hasta)}" max="${hoyLocal()}" aria-label="Hasta">
+    <button type="button" class="sec ${r.p === 'pers' ? 'activo' : ''}" data-ver>Ver</button></span></div>`;
+}
+function conectarRango(clave) {
+  const caja = document.querySelector(`[data-rango="${clave}"]`);
+  caja.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.p) rangos[clave] = { p: b.dataset.p };
+    if ('ver' in b.dataset) {
+      const d = caja.querySelector('[data-d]').value, h = caja.querySelector('[data-h]').value;
+      if (!d || !h || d > h) { caja.querySelector('[data-d]').focus(); return; }
+      rangos[clave] = { p: 'pers', d, h };
+    }
+    mostrarPestana(pestanaFicha);
+  });
+}
+const distM = (a, b) => {
+  const R = 6371000, r = Math.PI / 180, dLa = (b.lat - a.lat) * r, dLo = (b.lon - a.lon) * r;
+  const x = Math.sin(dLa / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+};
+
+/* Reproductor del recorrido en el mapa */
+let rec = null, recTimer = null;
+function verRecorrido(a, pts, etiqueta) {
+  cerrarFicha(); cerrarRecorrido();
+  location.hash = 'mapa';
+  rec = { pts };
+  const linea = L.polyline(pts.map(r => [r.lat, r.lon]), { color: '#c8792b', weight: 3, opacity: .9 });
+  recorrido.addLayer(linea);
+  recorrido.addLayer(L.circleMarker([pts[0].lat, pts[0].lon], { radius: 6, color: '#fff', weight: 2, fillColor: '#1f4d32', fillOpacity: 1 }).bindTooltip('Inicio'));
+  rec.marca = L.marker([pts[0].lat, pts[0].lon], { zIndexOffset: 2000, icon: L.divIcon({ className: '', iconSize: [38, 38],
+    html: `<div class="marca-animal sel" style="background:#c8792b">${esc(a.arete || '?')}</div>` }) });
+  recorrido.addLayer(rec.marca);
+  $('recTitulo').textContent = `${a.nombre || a.arete} · ${etiqueta}`;
+  $('recSlider').max = pts.length - 1; $('recSlider').value = pts.length - 1;
+  moverRec(pts.length - 1);
+  $('barraRecorrido').classList.remove('oculto');
+  setTimeout(() => { mapa.invalidateSize(); mapa.fitBounds(linea.getBounds(), { padding: [40, 40], maxZoom: 18 }); }, 150);
+}
+function moverRec(i) {
+  const r = rec?.pts[i]; if (!r) return;
+  rec.marca.setLatLng([r.lat, r.lon]);
+  $('recHora').textContent = new Date(r.medido_en).toLocaleString('es-DO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+function pararRec() { clearInterval(recTimer); recTimer = null; $('recPlay').textContent = 'Reproducir'; }
+function cerrarRecorrido() { pararRec(); rec = null; recorrido.clearLayers(); $('barraRecorrido').classList.add('oculto'); }
+$('recSlider').addEventListener('input', () => { pararRec(); moverRec(Number($('recSlider').value)); });
+$('recPlay').addEventListener('click', () => {
+  if (recTimer) return pararRec();
+  if (Number($('recSlider').value) >= rec.pts.length - 1) $('recSlider').value = 0;
+  $('recPlay').textContent = 'Pausa';
+  const pasoMs = Math.max(30, Math.min(250, 15000 / rec.pts.length));   // el recorrido completo dura unos 15 s
+  recTimer = setInterval(() => {
+    const i = Number($('recSlider').value) + 1;
+    if (i > rec.pts.length - 1) return pararRec();
+    $('recSlider').value = i; moverRec(i);
+  }, pasoMs);
+});
+$('recCerrar').addEventListener('click', cerrarRecorrido);
 
 function pintarFormulario(a) {
   a = a || { especie: 'bovino' };
@@ -1008,12 +1127,14 @@ function grafica(svg, series, unidad) {
   const todos = series.flatMap(s => s.pts);
   if (todos.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#5d6b62" font-size="14">Sin datos suficientes</text>`; return; }
   const ts = todos.map(p => +new Date(p[0])), vs = todos.map(p => p[1]);
-  const t0 = Math.min(...ts), t1 = Math.max(...ts), rango = Math.max(...vs) - Math.min(...vs) || 1;
-  const lo = Math.min(...vs) - rango * .1, hi = Math.max(...vs) + rango * .1;
+  const t0 = Math.min(...ts), t1 = Math.max(...ts), vmin = Math.min(...vs), vmax = Math.max(...vs);
+  const rango = Math.max(vmax - vmin, Math.abs(vmax) * 0.05, 2);
+  const lo = (vmin + vmax) / 2 - rango * .6, hi = (vmin + vmax) / 2 + rango * .6;
+  const dec = hi - lo < 5 ? 1 : 0;
   const x = t => P.l + (new Date(t) - t0) / Math.max(1, t1 - t0) * (W - P.l - P.r);
   const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
   let ejes = '';
-  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; ejes += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5d6b62">${Math.round(v)}${unidad.trim() === 'kg' ? '' : unidad}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; ejes += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5d6b62">${v.toFixed(dec)}${unidad.trim() === 'kg' ? '' : unidad}</text>`; }
   const largo = t1 - t0 > 2 * 864e5;
   for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; ejes += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5d6b62">${largo ? new Date(t).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) : new Date(t).toLocaleTimeString('es-DO', { hour: 'numeric' })}</text>`; }
   svg.innerHTML = ejes + series.map(s => s.pts.length ? `<path d="${s.pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="${s.color}" stroke-width="2.5"/>`
