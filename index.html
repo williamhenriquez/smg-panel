@@ -500,10 +500,10 @@ $('alertas').addEventListener('click', async e => {
 });
 
 function crearMapa() {
-  mapa = L.map('mapa').setView([19.22, -70.53], 13);
+  mapa = L.map('mapa', { maxZoom: 20 }).setView([19.22, -70.53], 13);
   capas = {
-    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imágenes © Esri' }),
-    calle: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
+    sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 17, maxZoom: 20, attribution: 'Imágenes © Esri' }),
+    calle: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, attribution: '© OpenStreetMap' })
   };
   capas.sat.addTo(mapa); capaZonas.addTo(mapa); recorrido.addTo(mapa); marcas.addTo(mapa);
   document.querySelectorAll('.capa').forEach(b => b.addEventListener('click', () => {
