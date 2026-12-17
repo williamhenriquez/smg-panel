@@ -370,9 +370,40 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .estado-avisos{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 </style>
   <main id="tab-ajustes" class="oculto">
-    <div class="tarjeta">
-      <div class="tit"><h2>Avisos en este teléfono</h2></div>
-      <div class="seccion">
+<style>
+.subtabs{display:flex;gap:2px;overflow-x:auto;padding:0 8px}
+.subtabs button{background:none;color:var(--gris);border-radius:0;border-bottom:3px solid transparent;flex:none;padding:0 16px;min-height:50px}
+.subtabs button.activa{color:var(--verde);border-bottom-color:var(--tierra)}
+.ajsec{display:grid;gap:16px}
+.intro{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.intro p{margin:4px 0 0;color:var(--gris);max-width:62ch}
+.intro h2{font-size:22px}
+.filtros-chip{display:flex;flex-wrap:wrap;gap:6px}
+.filtros-chip button{min-height:36px;padding:0 14px;font-size:14px;border-radius:99px;background:var(--pasto);color:var(--verde);font-weight:500}
+.filtros-chip button.activo{background:var(--verde);color:#fff}
+.persona{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:12px 16px;border-top:1px solid var(--linea)}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--pasto);color:var(--verde);display:grid;place-items:center;font-weight:800;font-family:Archivo,sans-serif;grid-row:span 2;align-self:start}
+.persona .acc{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.persona .acc button{min-height:36px;font-size:14px;padding:0 12px}
+.cifra.boton{cursor:pointer}.cifra.boton:hover{border-color:var(--verde2)}
+.opcion{display:flex;gap:10px;align-items:start;border:1px solid var(--linea);border-radius:10px;padding:10px 12px;font-weight:400;cursor:pointer}
+.opcion input{width:auto;min-height:auto;margin-top:4px}
+.opcion:has(input:checked){border-color:var(--verde2);background:#f3f8f0}
+#cuerpoEquipos tr{cursor:pointer}
+#eqCifras{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+@media(max-width:700px){#formNombre,#formMiClave{display:grid;grid-template-columns:1fr}#formNombre button,#formMiClave button{width:100%}}
+</style>
+    <nav class="tarjeta subtabs" id="subtabs" aria-label="Secciones de ajustes"></nav>
+
+    <!-- Mi cuenta -->
+    <section class="ajsec" id="aj-cuenta">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2>Mi cuenta</h2><p id="cuentaResumen"></p></div></div>
+        <form id="formNombre" class="linea"><label>Mi nombre (así te ven los demás)<input id="miNombre" autocomplete="name"></label><button class="sec">Guardar nombre</button></form>
+        <div id="msgNombre" class="msg"></div>
+      </div></div>
+      <div class="tarjeta"><div class="seccion">
+        <h3 style="font-size:17px">Avisos en este teléfono</h3>
         <p class="muted" id="txtAvisos">Recibe las alertas al instante aunque el panel esté cerrado.</p>
         <div class="estado-avisos">
           <button id="btnAvisos">Activar avisos</button>
@@ -382,58 +413,60 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
         </div>
         <p class="muted" style="font-size:13px" id="notaIphone">En iPhone: abre esta página en Safari, toca Compartir → «Agregar a pantalla de inicio», abre la app desde el ícono y activa los avisos ahí.</p>
         <div id="msgAvisos" class="msg" role="status"></div>
+      </div></div>
+      <div class="tarjeta"><div class="seccion">
+        <h3 style="font-size:17px">Contraseña y sesión</h3>
+        <form id="formMiClave" class="linea"><label>Nueva contraseña (mínimo 8 caracteres)<input id="miClave" type="password" minlength="8" autocomplete="new-password" required></label><button class="sec">Cambiar contraseña</button></form>
+        <div id="msgMiClave" class="msg" role="status"></div>
+        <div><button class="peligro" id="btnSalir2">Cerrar sesión en este dispositivo</button></div>
+      </div></div>
+    </section>
+
+    <!-- Esta finca -->
+    <section class="ajsec oculto" id="aj-finca">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2 id="ajFincaNombre"></h2><p>Datos de esta finca y quién puede entrar a su panel. Para ver otra finca, cámbiala en el selector de arriba.</p></div>
+          <button class="sec solo-admin" id="btnEditarFinca">Editar datos</button></div>
+        <div class="datos" id="ajFincaDatos"></div>
+      </div></div>
+      <div class="tarjeta">
+        <div class="tit"><h2>Personas con acceso</h2><div class="der"><button id="btnInvitarPersona">+ Invitar persona</button></div></div>
+        <p class="muted" style="padding:10px 16px;margin:0;font-size:14px"><b>Dueño:</b> administra la finca, sus animales, zonas y personas. <b>Empleado:</b> ve todo y registra vacunas y eventos.</p>
+        <div id="listaEquipo"></div>
       </div>
-    </div>
+    </section>
 
-    <div class="tarjeta solo-dueno">
-      <div class="tit"><h2>Equipo de la finca</h2></div>
-      <ul class="filas" id="listaEquipo"></ul>
-      <form id="formInvitar" class="seccion form" style="border-top:1px solid var(--linea)">
-        <label>Correo<input id="invEmail" type="email" required placeholder="correo@ejemplo.com"></label>
-        <label>Nombre<input id="invNombre" placeholder="Nombre y apellido"></label>
-        <label>Rol<select id="invRol"><option value="empleado">Empleado (solo mira y registra eventos)</option><option value="dueno">Dueño (administra la finca)</option></select></label>
-        <button style="align-self:end">Invitar</button>
-        <div class="ancho" id="resInvitar"></div>
-      </form>
-    </div>
+    <!-- Equipos -->
+    <section class="ajsec oculto" id="aj-equipos">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2>Equipos</h2><p>Collares, estaciones base, básculas y repetidores. Toca cualquier equipo para ver su historial y cambiar su estado.</p></div>
+          <div class="filaBotones"><button class="solo-admin" id="btnAltaEquipo">+ Dar de alta</button><button class="sec solo-admin" id="btnEtiquetas">Imprimir etiquetas QR</button></div></div>
+        <div class="cifras" id="eqCifras"></div>
+        <label>Buscar<input id="eqBusca" type="search" placeholder="Serial, arete o nombre del animal"></label>
+        <div class="filtros-chip" id="eqFiltros" aria-label="Filtrar equipos"></div>
+      </div>
+      <div class="scroll"><table class="stack"><thead><tr><th>Serial</th><th>Tipo</th><th>Dónde está</th><th>Estado</th><th class="num">Batería</th><th>Último contacto</th></tr></thead><tbody id="cuerpoEquipos"></tbody></table></div>
+      </div>
+    </section>
 
-    <div class="tarjeta solo-admin">
-      <div class="tit"><h2>Fincas</h2><span class="chip tierra">Administrador</span></div>
-      <ul class="filas" id="listaFincas"></ul>
-      <form id="formFinca" class="seccion form" style="border-top:1px solid var(--linea)">
-        <label>Nombre de la finca<input id="fNombreF" required></label>
-        <label>Propietario<input id="fProp"></label>
-        <label>Municipio<input id="fMuni"></label>
-        <label>Teléfono<input id="fTel" inputmode="tel"></label>
-        <button class="ancho">Crear finca</button>
-      </form>
-    </div>
+    <!-- Técnicos -->
+    <section class="ajsec oculto" id="aj-tecnicos">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2>Técnicos de campo</h2><p>Instalan y dan mantenimiento a los equipos. Cada técnico solo ve las fincas que le asignes y recibe las órdenes de trabajo de esas fincas.</p></div>
+          <button id="btnInvitarTecnico">+ Invitar técnico</button></div>
+      </div>
+      <div id="listaTecnicos"></div></div>
+    </section>
 
-    <div class="tarjeta solo-admin">
-      <div class="tit"><h2>Técnicos de campo</h2><span class="chip tierra">Administrador</span></div>
-      <ul class="filas" id="listaTecnicos"></ul>
-      <form id="formTecnico" class="seccion form" style="border-top:1px solid var(--linea)">
-        <label>Correo del técnico<input id="tecEmail" type="email" required placeholder="tecnico@ejemplo.com"></label>
-        <label>Nombre<input id="tecNombre" placeholder="Nombre y apellido"></label>
-        <button class="ancho">Invitar técnico (con acceso a la finca seleccionada)</button>
-        <div class="ancho" id="resTecnico"></div>
-      </form>
-    </div>
-
-    <div class="tarjeta solo-staff">
-      <div class="tit"><h2>Equipos (collares, bases y básculas)</h2>
-        <div class="der"><select id="filtroEquipos" aria-label="Filtrar equipos" style="width:auto;min-height:38px"><option value="finca">De la finca seleccionada</option><option value="sin">Inventario (sin finca)</option><option value="reparacion">En reparación (taller)</option><option value="">Todos</option></select>
-        <button class="sec solo-admin" id="btnEtiquetas">Imprimir etiquetas QR</button></div></div>
-      <form id="formEquipo" class="seccion form solo-admin">
-        <label>Serial<input id="eqSerial" required placeholder="SMG-C-0011"></label>
-        <label>Tipo<select id="eqTipo"><option value="collar">Collar</option><option value="base">Estación base</option><option value="pesaje">Báscula</option><option value="repetidor">Repetidor</option></select></label>
-        <label>Finca<select id="eqFinca"></select></label>
-        <label>ID del chip (opcional)<input id="eqUid" placeholder="UID del STM32"></label>
-        <button class="ancho">Dar de alta</button>
-        <div class="ancho" id="resEquipo"></div>
-      </form>
-      <div class="scroll"><table class="stack"><thead><tr><th>Serial</th><th>Tipo</th><th>Finca</th><th>Animal</th><th>Estado</th><th>Batería</th><th>Último contacto</th><th></th></tr></thead><tbody id="cuerpoEquipos"></tbody></table></div>
-    </div>
+    <!-- Fincas -->
+    <section class="ajsec oculto" id="aj-fincas">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2>Fincas</h2><p>Todos tus clientes. Crea fincas nuevas, edita sus datos o suspende el servicio. «Abrir» la muestra en el panel.</p></div>
+          <button id="btnNuevaFinca">+ Nueva finca</button></div>
+        <label>Buscar<input id="fincaBusca" type="search" placeholder="Nombre, municipio o propietario"></label>
+      </div>
+      <div id="listaFincas"></div></div>
+    </section>
   </main>
 </div>
 
@@ -547,7 +580,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const opciones = (obj, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
 
 /* ---------- Estado ---------- */
-let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, esTecnico = false, puedeOperar = false, miId = null, tecnicosMap = {}, usuarioActivo = null;
+let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, esTecnico = false, puedeOperar = false, miId = null, miEmail = '', miNombre = null, tecnicosMap = {}, usuarioActivo = null;
 let seleccion = null, ultimasLecturas = null, orden = { col: 'arete', dir: 1 }, filtroCat = '';
 let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capaZonas = L.layerGroup(), capas, primeraVista = true, dibujo = null, zonaNueva = null;
 
@@ -604,9 +637,9 @@ async function iniciarPanel() {
   if (!mapa) crearMapa();
   const { data: { user } } = await sb.auth.getUser();
   const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin, es_tecnico').eq('id', user.id).maybeSingle();
-  esAdmin = !!perfil?.es_admin; esTecnico = !perfil?.es_admin && !!perfil?.es_tecnico; miId = user.id;
+  esAdmin = !!perfil?.es_admin; esTecnico = !perfil?.es_admin && !!perfil?.es_tecnico; miId = user.id; miEmail = user.email; miNombre = perfil?.nombre || null;
   $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esAdmin ? ' · administrador' : esTecnico ? ' · técnico' : '');
-  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
+  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado, propietario, telefono').order('nombre');
   fincas = data || [];
   $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('') || '<option>Sin fincas asignadas</option>';
   let guardada = null; try { guardada = localStorage.getItem('smg_finca'); } catch {}
@@ -636,7 +669,6 @@ async function cambiarFinca() {
   document.querySelectorAll('.solo-operar').forEach(b => b.classList.toggle('oculto', !puedeOperar));
   document.querySelectorAll('.solo-staff').forEach(b => b.classList.toggle('oculto', !(esAdmin || esTecnico)));
   document.querySelectorAll('.solo-admin').forEach(b => b.classList.toggle('oculto', !esAdmin));
-  $('invRol').querySelector('[value=dueno]').disabled = !esAdmin;
   $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
   await cargar();
 }
@@ -1270,129 +1302,241 @@ async function prepararCollar(a) {
 }
 
 /* ---------- AJUSTES ---------- */
-async function cargarAjustes() {
+const SECCIONES_AJ = [['cuenta', 'Mi cuenta', () => true], ['finca', 'Esta finca', () => esDueno], ['equipos', 'Equipos', () => esAdmin || esTecnico],
+  ['tecnicos', 'Técnicos', () => esAdmin], ['fincas', 'Fincas', () => esAdmin]];
+let seccionAj = (() => { try { return localStorage.getItem('smg_ajsec') || 'cuenta'; } catch { return 'cuenta'; } })();
+function cargarAjustes() {
+  const visibles = SECCIONES_AJ.filter(s => s[2]());
+  if (!visibles.some(s => s[0] === seccionAj)) seccionAj = 'cuenta';
+  $('subtabs').innerHTML = visibles.map(([k, t]) => `<button type="button" data-sec="${k}" class="${k === seccionAj ? 'activa' : ''}">${t}</button>`).join('');
+  $('subtabs').classList.toggle('oculto', visibles.length < 2);
+  for (const [k] of SECCIONES_AJ) $('aj-' + k).classList.toggle('oculto', k !== seccionAj);
+  ({ cuenta: pintarCuenta, finca: pintarEstaFinca, equipos: cargarEquipos, tecnicos: cargarTecnicos, fincas: pintarFincas })[seccionAj]();
+}
+$('subtabs').addEventListener('click', e => {
+  const b = e.target.closest('[data-sec]'); if (!b) return;
+  seccionAj = b.dataset.sec; try { localStorage.setItem('smg_ajsec', seccionAj); } catch {}
+  cargarAjustes();
+});
+const iniciales = t => String(t || '?').trim().split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || '?';
+const nombreFincaSel = () => fincas.find(f => f.id === fincaId)?.nombre || 'la finca';
+
+/* Mi cuenta */
+function pintarCuenta() {
+  const rol = esAdmin ? 'Administrador de SMG' : esTecnico ? 'Técnico de campo' : esDueno ? 'Dueño de ' + nombreFincaSel() : 'Empleado de ' + nombreFincaSel();
+  $('cuentaResumen').textContent = `${miEmail} · ${rol}`;
+  if (document.activeElement !== $('miNombre')) $('miNombre').value = miNombre || '';
   estadoAvisos();
-  if (esDueno && fincaId) {
-    const { data, error } = await sb.rpc('miembros_de_finca', { p_finca: fincaId });
-    $('listaEquipo').innerHTML = error ? `<li class="muted">${esc(error.message)}</li>` : (data || []).map(m => `<li>
-      <span class="nom"><b>${esc(m.nombre || m.email)}</b><br><span class="muted" style="font-size:13px">${esc(m.email)} · ${m.ultimo_acceso ? 'entró ' + esc(hace(m.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
+}
+$('formNombre').addEventListener('submit', async e => {
+  e.preventDefault();
+  const nombre = $('miNombre').value.trim() || null;
+  const { error } = await sb.from('perfiles').update({ nombre }).eq('id', miId);
+  $('msgNombre').style.color = error ? 'var(--rojo)' : 'var(--verde)';
+  $('msgNombre').textContent = error ? 'No se pudo guardar: ' + error.message : 'Nombre guardado.';
+  if (!error) { miNombre = nombre; $('nombreUsr').textContent = (nombre || miEmail) + (esAdmin ? ' · administrador' : esTecnico ? ' · técnico' : ''); }
+});
+$('formMiClave').addEventListener('submit', async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.updateUser({ password: $('miClave').value });
+  $('msgMiClave').style.color = error ? 'var(--rojo)' : 'var(--verde)';
+  $('msgMiClave').textContent = error ? 'No se pudo cambiar: ' + error.message : 'Contraseña cambiada.';
+  if (!error) $('miClave').value = '';
+});
+$('btnSalir2').addEventListener('click', () => sb.auth.signOut());
+
+/* Esta finca */
+async function pintarEstaFinca() {
+  const f = fincas.find(x => x.id === fincaId) || {};
+  $('ajFincaNombre').textContent = f.nombre || 'Finca';
+  const [{ data: est }, miembros] = await Promise.all([
+    sb.from('dispositivos').select('serial, tipo, ultimo_contacto').eq('finca_id', fincaId).in('tipo', ['base', 'pesaje', 'repetidor']).order('serial'),
+    sb.rpc('miembros_de_finca', { p_finca: fincaId }),
+    esAdmin ? cargarMapaTecnicos() : null
+  ]);
+  const conCollar = hato.filter(a => a.collar).length;
+  const tecs = tecnicos.filter(t => (t.fincas || []).includes(fincaId)).map(t => t.nombre || t.email);
+  const D = [['Propietario', f.propietario || '–'], ['Municipio', f.municipio || '–'], ['Teléfono', f.telefono || '–'], ['Servicio', f.estado === 'suspendida' ? 'Suspendido' : 'Activo'],
+    ['Animales activos', hato.length], ['Con collar', `${conCollar} de ${hato.length}`],
+    ['Estaciones', (est || []).map(s => `${s.serial} · ${TIPOS_EQ[s.tipo]} (${hace(s.ultimo_contacto)})`).join(', ') || 'Ninguna instalada']]
+    .concat(esAdmin ? [['Técnicos', tecs.join(', ') || 'Ninguno asignado']] : []);
+  $('ajFincaDatos').innerHTML = D.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
+  const { data, error } = miembros;
+  $('listaEquipo').innerHTML = error ? `<p class="msg" style="padding:0 16px">${esc(error.message)}</p>` : (data || []).map(m => `<div class="persona">
+      <span class="avatar">${esc(iniciales(m.nombre || m.email))}</span>
+      <span><b>${esc(m.nombre || m.email)}</b><br><span class="muted" style="font-size:13px">${esc(m.email)} · ${m.ultimo_acceso ? 'entró ' + esc(hace(m.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
       <span class="chip ${m.rol === 'dueno' ? 'tierra' : ''}">${m.rol === 'dueno' ? 'Dueño' : 'Empleado'}</span>
-      ${(esAdmin || m.rol === 'empleado') ? `<button class="sec" data-clave="${esc(m.email)}">Enlace de contraseña</button><button class="peligro" data-quitar="${esc(m.usuario_id)}">Quitar</button>` : ''}</li>`).join('')
-      || '<li class="muted">Nadie más tiene acceso a esta finca todavía.</li>';
-  }
-  if (esAdmin) { pintarFincas(); cargarTecnicos(); }
-  if (esAdmin || esTecnico) cargarEquipos();
+      ${(esAdmin || m.rol === 'empleado') && m.usuario_id !== miId ? `<span class="acc"><button class="sec" data-clave="${esc(m.email)}">Enlace de contraseña</button><button class="peligro" data-quitar="${esc(m.usuario_id)}">Quitar acceso</button></span>` : ''}
+    </div>`).join('') || '<div class="vacio">Nadie más tiene acceso a esta finca todavía.</div>';
 }
 $('listaEquipo').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.quitar) {
-    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro?'; return; }
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Toca otra vez'; return; }
     const { error } = await sb.rpc('quitar_miembro', { p_finca: fincaId, p_usuario: b.dataset.quitar });
-    if (error) alertaPeq(error.message); cargarAjustes();
+    if (error) alert(error.message); pintarEstaFinca();
   }
-  if (b.dataset.clave) {
-    b.disabled = true;
-    const { data, error } = await sb.functions.invoke('invitar', { body: { accion: 'clave', email: b.dataset.clave, finca_id: fincaId } });
-    b.disabled = false;
-    mostrarEnlace($('resInvitar'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Entra a este enlace para poner tu nueva contraseña del panel SMG:');
-  }
+  if (b.dataset.clave) hojaEnlaceClave(b.dataset.clave, fincaId);
 });
+async function hojaEnlaceClave(email, finca) {
+  abrirHoja('Enlace para cambiar contraseña', `<p class="muted" style="margin:0">Para ${esc(email)}. Al abrirlo podrá poner una contraseña nueva.</p><div id="resEnlace"><p class="muted">Creando enlace…</p></div>`);
+  const { data, error } = await sb.functions.invoke('invitar', { body: { accion: 'clave', email, finca_id: finca || null } });
+  mostrarEnlace($('resEnlace'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Entra a este enlace para poner tu nueva contraseña del panel SMG:');
+}
+function hojaInvitarPersona() {
+  abrirHoja(`Invitar a ${nombreFincaSel()}`, `<form id="formInv" class="form">
+    <label class="ancho">Correo<input id="invEmail" type="email" required placeholder="correo@ejemplo.com"></label>
+    <label class="ancho">Nombre<input id="invNombre" placeholder="Nombre y apellido"></label>
+    <div class="ancho" style="display:grid;gap:8px"><span style="font-weight:500;font-size:14px">¿Qué podrá hacer?</span>
+      <label class="opcion"><input type="radio" name="invRol" value="empleado" checked><span><b>Empleado</b><br><span class="muted">Ve el mapa, el hato y las alertas, y registra vacunas y eventos.</span></span></label>
+      ${esAdmin ? '<label class="opcion"><input type="radio" name="invRol" value="dueno"><span><b>Dueño</b><br><span class="muted">Además administra los animales, las zonas y las personas de la finca.</span></span></label>' : ''}
+    </div>
+    <button class="ancho">Crear invitación</button><div class="ancho" id="resInv"></div></form>
+    <p class="muted" style="font-size:13px;margin:0">El panel crea un enlace para enviarlo por WhatsApp. Al abrirlo, la persona pone su contraseña y entra.</p>`);
+  $('formInv').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true;
+    const rol = $('formInv').querySelector('[name=invRol]:checked').value;
+    const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('invEmail').value, nombre: $('invNombre').value.trim() || null, finca_id: fincaId, rol } });
+    b.disabled = false;
+    mostrarEnlace($('resInv'), error ? null : data?.enlace, error ? await errorDe(error) : null, `Te invito al panel de SMG de ${nombreFincaSel()}. Entra aquí para crear tu contraseña:`);
+    if (!error) pintarEstaFinca();
+  };
+}
+$('btnInvitarPersona').addEventListener('click', hojaInvitarPersona);
+$('btnEditarFinca').addEventListener('click', () => hojaFinca(fincas.find(f => f.id === fincaId)));
 async function errorDe(error) { try { return (await error.context.json()).error || error.message; } catch { return error.message; } }
 function alertaPeq(t) { $('msgAvisos').textContent = t; }
 function mostrarEnlace(caja, enlace, error, texto) {
   if (error) { caja.innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
-  if (!enlace) { caja.innerHTML = '<p style="color:var(--verde)">Listo: ya tenía cuenta y ahora tiene acceso a esta finca. Puede entrar con su contraseña de siempre.</p>'; return; }
+  if (!enlace) { caja.innerHTML = '<p style="color:var(--verde)">Listo: ya tenía cuenta y ahora tiene acceso. Puede entrar con su contraseña de siempre.</p>'; return; }
   const msg = `${texto} ${enlace}`;
   caja.innerHTML = `<div class="llave"><b>Envíale este enlace (sirve una sola vez y vence en 24 horas):</b><code>${esc(enlace)}</code>
     <div class="filaBotones"><button type="button" class="sec" data-copiar>Copiar mensaje</button><a class="chip" style="min-height:40px;padding:0 14px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a></div></div>`;
   caja.querySelector('[data-copiar]').onclick = async ev => { try { await navigator.clipboard.writeText(msg); ev.target.textContent = 'Copiado'; } catch { ev.target.textContent = 'Cópialo a mano'; } };
 }
-$('formInvitar').addEventListener('submit', async e => {
-  e.preventDefault();
-  const b = e.submitter; b.disabled = true;
-  const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('invEmail').value, nombre: $('invNombre').value.trim() || null, finca_id: fincaId, rol: $('invRol').value } });
-  b.disabled = false;
-  const finca = fincas.find(f => f.id === fincaId)?.nombre || 'la finca';
-  mostrarEnlace($('resInvitar'), error ? null : data?.enlace, error ? await errorDe(error) : null, `Te invito al panel de SMG de ${finca}. Entra aquí para crear tu contraseña:`);
-  if (!error) { $('invEmail').value = ''; $('invNombre').value = ''; cargarAjustes(); }
-});
 
-function pintarFincas() {
-  $('listaFincas').innerHTML = fincas.map(f => `<li><span class="nom"><b>${esc(f.nombre)}</b> <span class="muted">· ${esc(f.municipio || '')}</span></span>
-    <span class="chip ${f.estado === 'activa' ? '' : 'rojo'}">${f.estado === 'activa' ? 'Activa' : 'Suspendida'}</span>
-    <button class="sec" data-estado="${esc(f.id)}">${f.estado === 'activa' ? 'Suspender' : 'Reactivar'}</button></li>`).join('');
-  $('eqFinca').innerHTML = '<option value="">Inventario (sin finca)</option>' + fincas.map(f => `<option value="${esc(f.id)}" ${f.id === fincaId ? 'selected' : ''}>${esc(f.nombre)}</option>`).join('');
+/* Fincas (administrador) */
+async function pintarFincas() {
+  if (!tecnicos.length) await cargarMapaTecnicos();
+  const q = $('fincaBusca').value.trim().toLowerCase();
+  const lista = fincas.filter(f => !q || [f.nombre, f.municipio, f.propietario].some(v => String(v || '').toLowerCase().includes(q)));
+  $('listaFincas').innerHTML = lista.map(f => {
+    const tecs = tecnicos.filter(t => (t.fincas || []).includes(f.id)).map(t => t.nombre || t.email);
+    return `<div class="persona" data-finca="${esc(f.id)}">
+      <span class="avatar">${esc(iniciales(f.nombre))}</span>
+      <span><b>${esc(f.nombre)}</b> ${f.id === fincaId ? '<span class="chip tierra">Abierta ahora</span>' : ''}<br>
+        <span class="muted" style="font-size:13px">${esc([f.propietario, f.municipio, f.telefono].filter(Boolean).join(' · ') || 'Sin datos de contacto')} · Técnicos: ${esc(tecs.join(', ') || 'ninguno')}</span></span>
+      <span class="chip ${f.estado === 'activa' ? '' : 'rojo'}">${f.estado === 'activa' ? 'Activa' : 'Suspendida'}</span>
+      <span class="acc"><button class="sec" data-abrir>Abrir</button><button class="sec" data-editar>Editar</button>
+        <button class="${f.estado === 'activa' ? 'peligro' : 'sec'}" data-estado>${f.estado === 'activa' ? 'Suspender servicio' : 'Reactivar servicio'}</button></span>
+    </div>`;
+  }).join('') || '<div class="vacio">Ninguna finca coincide.</div>';
 }
+$('fincaBusca').addEventListener('input', pintarFincas);
+$('btnNuevaFinca').addEventListener('click', () => hojaFinca(null));
 $('listaFincas').addEventListener('click', async e => {
-  const b = e.target.closest('[data-estado]'); if (!b) return;
-  const f = fincas.find(x => x.id === b.dataset.estado);
-  if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = f.estado === 'activa' ? '¿Suspender? Toca otra vez' : '¿Reactivar? Toca otra vez'; return; }
-  await sb.from('fincas').update({ estado: f.estado === 'activa' ? 'suspendida' : 'activa' }).eq('id', f.id);
-  await recargarFincas();
+  const b = e.target.closest('button'); if (!b) return;
+  const f = fincas.find(x => x.id === b.closest('[data-finca]').dataset.finca);
+  if ('abrir' in b.dataset) { fincaId = f.id; $('selFinca').value = f.id; try { localStorage.setItem('smg_finca', f.id); } catch {} await cambiarFinca(); location.hash = 'mapa'; return; }
+  if ('editar' in b.dataset) return hojaFinca(f);
+  if ('estado' in b.dataset) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = f.estado === 'activa' ? '¿Suspender? Toca otra vez' : '¿Reactivar? Toca otra vez'; return; }
+    await sb.from('fincas').update({ estado: f.estado === 'activa' ? 'suspendida' : 'activa' }).eq('id', f.id);
+    await recargarFincas();
+  }
 });
+function hojaFinca(f) {
+  abrirHoja(f ? `Editar ${f.nombre}` : 'Nueva finca', `<form id="formFin" class="form">
+    <label class="ancho">Nombre de la finca *<input id="fiNombre" required value="${esc(f?.nombre || '')}"></label>
+    <label>Propietario<input id="fiProp" value="${esc(f?.propietario || '')}"></label>
+    <label>Teléfono<input id="fiTel" inputmode="tel" value="${esc(f?.telefono || '')}"></label>
+    <label class="ancho">Municipio<input id="fiMuni" value="${esc(f?.municipio || '')}"></label>
+    <button class="ancho">${f ? 'Guardar cambios' : 'Crear finca'}</button><div class="ancho msg" id="fiRes"></div></form>
+    ${f ? '' : '<p class="muted" style="font-size:13px;margin:0">Después de crearla: ábrela, invita al dueño en «Esta finca» y asígnale un técnico en «Técnicos».</p>'}`);
+  $('formFin').onsubmit = async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim() || null;
+    const fila = { nombre: v('fiNombre'), propietario: v('fiProp'), municipio: v('fiMuni'), telefono: v('fiTel') };
+    const { error } = f ? await sb.from('fincas').update(fila).eq('id', f.id) : await sb.from('fincas').insert(fila);
+    if (error) { $('fiRes').textContent = error.message; return; }
+    cerrarHoja(); await recargarFincas(); if (vistaActual === 'ajustes') cargarAjustes();
+  };
+}
 async function recargarFincas() {
-  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
+  const { data } = await sb.from('fincas').select('id, nombre, municipio, estado, propietario, telefono').order('nombre');
   fincas = data || [];
   $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('');
-  $('selFinca').value = fincaId; pintarFincas();
+  $('selFinca').value = fincaId;
   $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
+  if (vistaActual === 'ajustes' && seccionAj === 'fincas') pintarFincas();
 }
-$('formFinca').addEventListener('submit', async e => {
-  e.preventDefault();
-  const v = id => $(id).value.trim() || null;
-  const { error } = await sb.from('fincas').insert({ nombre: v('fNombreF'), propietario: v('fProp'), municipio: v('fMuni'), telefono: v('fTel') });
-  if (error) { alert(error.message); return; }
-  e.target.reset(); await recargarFincas();
-});
 
+/* Equipos (administrador y técnicos) */
+let equipos = [], filtroEq = 'finca';
+const sinSenalEq = d => d.estado === 'instalado' && d.tipo !== 'repetidor' && (!d.ultimo_contacto || Date.now() - new Date(d.ultimo_contacto) > 2 * 3600e3);
+const batBajaEq = d => d.estado === 'instalado' && d.bateria_mv != null && pctBat(d.bateria_mv) < 15;
+const FILTROS_EQ = [['finca', 'Esta finca', d => d.finca_id === fincaId], ['inventario', 'Inventario', d => !d.finca_id && d.estado === 'inventario'],
+  ['reparacion', 'En taller', d => d.estado === 'reparacion'], ['bateria', 'Batería baja', batBajaEq], ['senal', 'Sin señal', sinSenalEq],
+  ['baja', 'De baja', d => d.estado === 'baja'], ['todos', 'Todos', () => true]];
 async function cargarEquipos() {
-  const filtro = $('filtroEquipos').value;
-  let q = sb.from('dispositivos').select('id, serial, tipo, finca_id, estado, bateria_mv, ultimo_contacto').order('tipo').order('serial');
-  if (filtro === 'sin') q = q.is('finca_id', null).neq('estado', 'reparacion').neq('estado', 'baja');
-  if (filtro === 'reparacion') q = q.eq('estado', 'reparacion');
-  if (filtro === 'finca') q = q.eq('finca_id', fincaId);
-  const [{ data }, { data: asig }] = await Promise.all([q, sb.from('asignaciones').select('dispositivo_id, animales(nombre, arete)').is('hasta', null)]);
+  const [{ data }, { data: asig }] = await Promise.all([
+    sb.from('dispositivos').select('id, serial, tipo, finca_id, estado, bateria_mv, ultimo_contacto').order('tipo').order('serial'),
+    sb.from('asignaciones').select('dispositivo_id, animales(nombre, arete)').is('hasta', null)]);
   const animalDe = Object.fromEntries((asig || []).map(x => [x.dispositivo_id, x.animales]));
-  const TIP = { collar: 'Collar', base: 'Base', pesaje: 'Báscula', repetidor: 'Repetidor' };
-  const EST = { inventario: 'Inventario', instalado: 'Instalado', reparacion: 'En reparación', baja: 'De baja' };
-  $('cuerpoEquipos').innerHTML = (data || []).map(d => {
-    const an = animalDe[d.id], b = pctBat(d.bateria_mv);
-    return `<tr><td data-l="Serial"><button type="button" class="link" data-hist="${esc(d.serial)}" title="Ver historial">${esc(d.serial)}</button></td><td data-l="Tipo">${TIP[d.tipo] || esc(d.tipo)}</td>
-      <td data-l="Finca">${esc(fincas.find(f => f.id === d.finca_id)?.nombre || 'Inventario')}</td>
-      <td data-l="Animal">${an ? esc(`${an.arete} · ${an.nombre || ''}`) : '–'}</td>
-      <td data-l="Estado"><select data-est="${esc(d.id)}" aria-label="Estado de ${esc(d.serial)}">${Object.entries(EST).map(([k, t]) => `<option value="${k}" ${d.estado === k ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-      <td data-l="Batería" class="num">${b == null ? '–' : b + ' %'}</td><td data-l="Último contacto">${esc(hace(d.ultimo_contacto))}</td>
-      <td>${['base', 'pesaje'].includes(d.tipo) && d.finca_id ? `<button class="sec" data-llave="${esc(d.serial)}">Nueva llave</button>` : ''}</td></tr>`;
-  }).join('') || '<tr><td colspan="8" class="vacio">Sin equipos.</td></tr>';
+  equipos = (data || []).map(d => ({ ...d, animal: animalDe[d.id] }));
+  pintarEquipos();
 }
-$('filtroEquipos').addEventListener('change', cargarEquipos);
-$('cuerpoEquipos').addEventListener('change', async e => {
-  const s = e.target.closest('[data-est]'); if (!s) return;
-  const serial = s.closest('tr').querySelector('[data-hist]').dataset.hist;
-  const { error } = await sb.rpc('cambiar_estado_equipo', { p_serial: serial, p_estado: s.value });
-  if (error) alert(error.message);
-  cargarEquipos(); cargar();
-});
-$('cuerpoEquipos').addEventListener('click', async e => {
-  const hb = e.target.closest('[data-hist]'); if (hb) return historialEquipo(hb.dataset.hist);
-  const b = e.target.closest('[data-llave]'); if (!b) return;
-  if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? La llave vieja deja de funcionar'; return; }
-  const { data, error } = await sb.rpc('regenerar_llave', { p_serial: b.dataset.llave });
-  mostrarLlave(b.dataset.llave, data, error?.message); cargarEquipos();
-});
-function mostrarLlave(serial, llave, error, caja = $('resEquipo')) {
+function pintarEquipos() {
+  const cuenta = f => equipos.filter(FILTROS_EQ.find(x => x[0] === f)[2]).length;
+  const C = [['finca', 'en esta finca'], ['inventario', 'en inventario'], ['reparacion', 'en taller'], ['bateria', 'con batería baja'], ['senal', 'sin señal (2 h)']];
+  $('eqCifras').innerHTML = C.map(([k, t]) => `<div class="cifra boton ${['bateria', 'senal'].includes(k) && cuenta(k) ? 'mal' : ''}" data-f="${k}" role="button" tabindex="0"><b>${cuenta(k)}</b><span>${t}</span></div>`).join('');
+  $('eqFiltros').innerHTML = FILTROS_EQ.map(([k, t]) => `<button type="button" data-f="${k}" class="${k === filtroEq ? 'activo' : ''}">${t} · ${cuenta(k)}</button>`).join('');
+  const q = $('eqBusca').value.trim().toLowerCase();
+  const lista = equipos.filter(FILTROS_EQ.find(x => x[0] === filtroEq)[2])
+    .filter(d => !q || [d.serial, d.animal?.arete, d.animal?.nombre].some(v => String(v || '').toLowerCase().includes(q)));
+  const chipEst = { instalado: '', inventario: 'gris', reparacion: 'tierra', baja: 'rojo' };
+  $('cuerpoEquipos').innerHTML = lista.map(d => {
+    const b = pctBat(d.bateria_mv), finca = fincas.find(f => f.id === d.finca_id)?.nombre;
+    const donde = d.animal ? `${d.animal.arete} · ${d.animal.nombre || ''} (${finca || ''})` : finca ? `${finca} (sin animal)` : d.estado === 'reparacion' ? 'Taller' : d.estado === 'baja' ? '–' : 'Inventario';
+    return `<tr data-hist="${esc(d.serial)}" tabindex="0"><td data-l="Serial"><b>${esc(d.serial)}</b></td><td data-l="Tipo">${esc(TIPOS_EQ[d.tipo] || d.tipo)}</td>
+      <td data-l="Dónde está">${esc(donde)}</td><td data-l="Estado"><span class="chip ${chipEst[d.estado]}">${esc(d.estado === 'reparacion' ? 'En taller' : ESTADOS_EQ[d.estado])}</span></td>
+      <td data-l="Batería" class="num" style="color:${batBajaEq(d) ? 'var(--rojo)' : 'inherit'}">${b == null ? '–' : b + ' %'}</td>
+      <td data-l="Último contacto" style="color:${sinSenalEq(d) ? 'var(--rojo)' : 'inherit'}">${esc(hace(d.ultimo_contacto))}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" class="vacio">Ningún equipo en este filtro.</td></tr>';
+}
+$('eqFiltros').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { filtroEq = b.dataset.f; pintarEquipos(); } });
+$('eqCifras').addEventListener('click', e => { const c = e.target.closest('[data-f]'); if (c) { filtroEq = c.dataset.f; pintarEquipos(); } });
+$('eqBusca').addEventListener('input', pintarEquipos);
+$('cuerpoEquipos').addEventListener('click', e => { const tr = e.target.closest('[data-hist]'); if (tr) historialEquipo(tr.dataset.hist); });
+$('cuerpoEquipos').addEventListener('keydown', e => { const tr = e.target.closest('[data-hist]'); if (tr && e.key === 'Enter') historialEquipo(tr.dataset.hist); });
+function mostrarLlave(serial, llave, error, caja) {
   if (error) { caja.innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
   caja.innerHTML = llave ? `<div class="llave"><b>Llave de ${esc(serial)}: cópiala ahora en el firmware de la estación. No se vuelve a mostrar.</b><code>${esc(llave)}</code>
-    <button type="button" class="sec" id="btnCopiarLlave">Copiar llave</button></div>` : `<p style="color:var(--verde)">${esc(serial)} dado de alta.</p>`;
-  caja.querySelector('#btnCopiarLlave')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(llave); ev.target.textContent = 'Copiada'; } catch { ev.target.textContent = 'Cópiala a mano'; } });
+    <button type="button" class="sec" data-copiarllave>Copiar llave</button></div>` : `<p style="color:var(--verde)">${esc(serial)} listo.</p>`;
+  caja.querySelector('[data-copiarllave]')?.addEventListener('click', async ev => { try { await navigator.clipboard.writeText(llave); ev.target.textContent = 'Copiada'; } catch { ev.target.textContent = 'Cópiala a mano'; } });
 }
-$('formEquipo').addEventListener('submit', async e => {
-  e.preventDefault();
-  const serial = $('eqSerial').value.trim().toUpperCase();
-  const { data, error } = await sb.rpc('alta_dispositivo', { p_serial: serial, p_tipo: $('eqTipo').value, p_finca: $('eqFinca').value || null, p_uid: $('eqUid').value || null });
-  mostrarLlave(serial, data, error ? (/duplicate|unique/i.test(error.message) ? 'Ya existe un equipo con ese serial.' : error.message) : null);
-  if (!error) { $('eqSerial').value = ''; $('eqUid').value = ''; cargarEquipos(); }
-});
+function hojaAltaEquipo() {
+  abrirHoja('Dar de alta equipos', `<p class="muted" style="margin:0">Registra cada equipo nuevo que sale del taller. Los collares quedan en inventario hasta que un técnico los instale.</p>
+    <form id="formAlta" class="form">
+      <label>Serial *<input id="eqSerial" required placeholder="SMG-C-0011" autocapitalize="characters"></label>
+      <label>Tipo<select id="eqTipo"><option value="collar">Collar</option><option value="base">Estación base</option><option value="pesaje">Báscula</option><option value="repetidor">Repetidor</option></select></label>
+      <label>Dónde queda<select id="eqFinca"><option value="">Inventario (sin finca)</option>${fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}</option>`).join('')}</select></label>
+      <label>ID del chip (opcional)<input id="eqUid" placeholder="UID del STM32"></label>
+      <button class="ancho">Dar de alta</button><div class="ancho" id="resAlta"></div></form>`);
+  $('formAlta').onsubmit = async e => {
+    e.preventDefault();
+    const serial = $('eqSerial').value.trim().toUpperCase();
+    const { data, error } = await sb.rpc('alta_dispositivo', { p_serial: serial, p_tipo: $('eqTipo').value, p_finca: $('eqFinca').value || null, p_uid: $('eqUid').value || null });
+    mostrarLlave(serial, data, error ? (/duplicate|unique/i.test(error.message) ? 'Ya existe un equipo con ese serial.' : error.message) : null, $('resAlta'));
+    if (!error) {
+      if (!data) $('resAlta').innerHTML = `<p style="color:var(--verde)">${esc(serial)} dado de alta. Escribe el siguiente serial para seguir.</p>`;
+      const m = serial.match(/^(.*?)(\d+)$/); $('eqSerial').value = m ? m[1] + String(Number(m[2]) + 1).padStart(m[2].length, '0') : '';
+      $('eqUid').value = ''; cargarEquipos();
+    }
+  };
+}
+$('btnAltaEquipo').addEventListener('click', hojaAltaEquipo);
 
 /* ---------- DESCARGAS (CSV que abre Excel) ---------- */
 function descargarCsv(nombre, filas) {
@@ -1786,9 +1930,15 @@ async function historialEquipo(serial) {
       <span class="f">${esc(fincas.find(f => f.id === x.animales?.finca_id)?.nombre || '')} · desde ${esc(fecha(x.desde))} ${x.hasta ? 'hasta ' + esc(fecha(x.hasta)) : '(actual)'}</span></li>`).join('') || '<li class="muted">Nunca se ha instalado.</li>'}</ul></div>
     <div><h3 style="font-size:15px">Órdenes de trabajo</h3><ul class="hist">${(ots || []).map(o => `<li><b>OT-${esc(o.numero)} · ${esc(TIPOS_OT[o.tipo])} · ${esc(ESTADOS_OT[o.estado])}</b>
       <span class="f">${esc(fecha(o.creada_en))}${o.descripcion ? ' · ' + esc(o.descripcion) : ''}</span>${o.nota_cierre ? `<span>${esc(o.nota_cierre)}</span>` : ''}</li>`).join('') || '<li class="muted">Sin órdenes.</li>'}</ul></div>
-    ${staff ? `<div class="filaBotones">${d.estado !== 'reparacion' ? '<button class="sec" data-est="reparacion">Enviar a taller</button>' : ''}
+    ${staff ? `<div class="filaBotones">${['base', 'pesaje'].includes(d.tipo) && d.finca_id ? '<button class="sec" data-llave>Generar llave nueva</button>' : ''}${d.estado !== 'reparacion' ? '<button class="sec" data-est="reparacion">Enviar a taller</button>' : ''}
       ${d.estado !== 'inventario' ? '<button class="sec" data-est="inventario">Volver a inventario</button>' : ''}
       ${d.estado !== 'baja' ? '<button class="peligro" data-est="baja">Dar de baja</button>' : ''}</div><div id="hRes"></div>` : ''}`);
+  $('hojaCuerpo').querySelector('[data-llave]')?.addEventListener('click', async ev => {
+    const bt = ev.target;
+    if (bt.dataset.seguro !== '1') { bt.dataset.seguro = '1'; bt.textContent = '¿Seguro? La llave vieja deja de funcionar'; return; }
+    const { data: llave, error } = await sb.rpc('regenerar_llave', { p_serial: d.serial });
+    mostrarLlave(d.serial, llave, error?.message, $('hRes'));
+  });
   $('hojaCuerpo').querySelectorAll('[data-est]').forEach(bt => bt.onclick = async () => {
     if (bt.dataset.seguro !== '1') { bt.dataset.seguro = '1'; bt.textContent = '¿Seguro? Se quita del animal y de la finca'; return; }
     const { error } = await sb.rpc('cambiar_estado_equipo', { p_serial: d.serial, p_estado: bt.dataset.est });
@@ -1800,37 +1950,63 @@ async function historialEquipo(serial) {
 /* ---------- TÉCNICOS (administrador) ---------- */
 async function cargarTecnicos() {
   const T = await cargarMapaTecnicos();
-  $('listaTecnicos').innerHTML = T.map(t => `<li>
-    <span class="nom"><b>${esc(t.nombre || t.email)}</b><br><span class="muted" style="font-size:13px">${esc(t.email)} · ${t.abiertas} orden${t.abiertas == 1 ? '' : 'es'} abierta${t.abiertas == 1 ? '' : 's'} · ${t.ultimo_acceso ? 'entró ' + esc(hace(t.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
-    <span style="display:flex;flex-wrap:wrap;gap:6px;width:100%">${fincas.map(f => `<label class="chip" style="cursor:pointer;min-height:36px"><input type="checkbox" data-tf="${esc(t.usuario_id)}" data-f="${esc(f.id)}" ${t.fincas.includes(f.id) ? 'checked' : ''} style="width:auto;min-height:auto"> ${esc(f.nombre)}</label>`).join('')}</span>
-    <button class="sec" data-tclave="${esc(t.email)}">Enlace de contraseña</button><button class="peligro" data-tquitar="${esc(t.usuario_id)}">Quitar técnico</button></li>`).join('')
-    || '<li class="muted">No hay técnicos todavía. Invita al primero abajo.</li>';
+  $('listaTecnicos').innerHTML = T.map(t => {
+    const fs = fincas.filter(f => (t.fincas || []).includes(f.id));
+    return `<div class="persona" data-tec="${esc(t.usuario_id)}">
+      <span class="avatar">${esc(iniciales(t.nombre || t.email))}</span>
+      <span><b>${esc(t.nombre || t.email)}</b><br><span class="muted" style="font-size:13px">${esc(t.email)} · ${t.ultimo_acceso ? 'entró ' + esc(hace(t.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
+      <span class="chip ${t.abiertas ? 'tierra' : 'gris'}">${t.abiertas} orden${t.abiertas == 1 ? '' : 'es'} abierta${t.abiertas == 1 ? '' : 's'}</span>
+      <span class="acc">${fs.map(f => `<span class="chip">${esc(f.nombre)}</span>`).join('') || '<span class="chip rojo">Sin fincas asignadas</span>'}</span>
+      <span class="acc"><button class="sec" data-tfincas>Fincas que atiende</button><button class="sec" data-tclave>Enlace de contraseña</button><button class="peligro" data-tquitar>Quitar técnico</button></span>
+    </div>`;
+  }).join('') || '<div class="vacio">Todavía no hay técnicos. Invita al primero con «+ Invitar técnico».</div>';
 }
-$('listaTecnicos').addEventListener('change', async e => {
-  const c = e.target.closest('[data-tf]'); if (!c) return;
-  const { error } = await sb.rpc('asignar_finca_tecnico', { p_tecnico: c.dataset.tf, p_finca: c.dataset.f, p_asignar: c.checked });
-  if (error) { alert(error.message); c.checked = !c.checked; } else cargarTecnicos();
-});
+const checksFincas = marcadas => fincas.map(f => `<label class="opcion"><input type="checkbox" value="${esc(f.id)}" ${marcadas.includes(f.id) ? 'checked' : ''}><span><b>${esc(f.nombre)}</b><br><span class="muted">${esc(f.municipio || '')}</span></span></label>`).join('');
+function hojaFincasTecnico(t) {
+  abrirHoja(`Fincas de ${t.nombre || t.email}`, `<p class="muted" style="margin:0">Marca las fincas que atiende. Solo verá esas fincas y recibirá sus órdenes de trabajo.</p>
+    <div style="display:grid;gap:8px" id="tfLista">${checksFincas(t.fincas || [])}</div><button id="tfGuardar">Guardar</button><div id="tfRes" class="msg"></div>`);
+  $('tfGuardar').onclick = async () => {
+    const marcadas = [...$('tfLista').querySelectorAll('input:checked')].map(c => c.value);
+    const cambios = fincas.filter(f => marcadas.includes(f.id) !== (t.fincas || []).includes(f.id));
+    for (const f of cambios) {
+      const { error } = await sb.rpc('asignar_finca_tecnico', { p_tecnico: t.usuario_id, p_finca: f.id, p_asignar: marcadas.includes(f.id) });
+      if (error) { $('tfRes').textContent = error.message; return; }
+    }
+    cerrarHoja(); cargarTecnicos();
+  };
+}
+function hojaInvitarTecnico() {
+  abrirHoja('Invitar técnico', `<form id="formTec" class="form">
+    <label class="ancho">Correo<input id="tecEmail" type="email" required placeholder="tecnico@ejemplo.com"></label>
+    <label class="ancho">Nombre<input id="tecNombre" placeholder="Nombre y apellido"></label>
+    <div class="ancho" style="display:grid;gap:8px"><span style="font-weight:500;font-size:14px">Fincas que atenderá</span><div id="tecFincas" style="display:grid;gap:8px">${checksFincas([fincaId])}</div></div>
+    <button class="ancho">Crear invitación</button><div class="ancho" id="resTec"></div></form>`);
+  $('formTec').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true;
+    const marcadas = [...$('tecFincas').querySelectorAll('input:checked')].map(c => c.value);
+    const email = $('tecEmail').value.trim().toLowerCase();
+    const { data, error } = await sb.functions.invoke('invitar', { body: { email, nombre: $('tecNombre').value.trim() || null, rol: 'tecnico', finca_id: marcadas[0] || null } });
+    if (!error && marcadas.length > 1) {
+      await cargarMapaTecnicos();
+      const t = tecnicos.find(x => x.email.toLowerCase() === email);
+      if (t) for (const f of marcadas.slice(1)) await sb.rpc('asignar_finca_tecnico', { p_tecnico: t.usuario_id, p_finca: f, p_asignar: true });
+    }
+    b.disabled = false;
+    mostrarEnlace($('resTec'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Te invito como técnico de campo de SMG. Entra aquí para crear tu contraseña:');
+    if (!error) cargarTecnicos();
+  };
+}
+$('btnInvitarTecnico').addEventListener('click', hojaInvitarTecnico);
 $('listaTecnicos').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.tquitar) {
+  const t = tecnicos.find(x => x.usuario_id === b.closest('[data-tec]').dataset.tec);
+  if ('tfincas' in b.dataset) return hojaFincasTecnico(t);
+  if ('tclave' in b.dataset) return hojaEnlaceClave(t.email, null);
+  if ('tquitar' in b.dataset) {
     if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Pierde el acceso'; return; }
-    const { error } = await sb.rpc('quitar_tecnico', { p_tecnico: b.dataset.tquitar }); if (error) alert(error.message); cargarTecnicos();
+    const { error } = await sb.rpc('quitar_tecnico', { p_tecnico: t.usuario_id }); if (error) alert(error.message); cargarTecnicos();
   }
-  if (b.dataset.tclave) {
-    b.disabled = true;
-    const { data, error } = await sb.functions.invoke('invitar', { body: { accion: 'clave', email: b.dataset.tclave } });
-    b.disabled = false;
-    mostrarEnlace($('resTecnico'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Entra a este enlace para poner tu nueva contraseña del panel SMG:');
-  }
-});
-$('formTecnico').addEventListener('submit', async e => {
-  e.preventDefault();
-  const b = e.submitter; b.disabled = true;
-  const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('tecEmail').value, nombre: $('tecNombre').value.trim() || null, rol: 'tecnico', finca_id: fincaId } });
-  b.disabled = false;
-  mostrarEnlace($('resTecnico'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Te invito como técnico de campo de SMG. Entra aquí para crear tu contraseña:');
-  if (!error) { $('tecEmail').value = ''; $('tecNombre').value = ''; cargarTecnicos(); }
 });
 
 /* ---------- ETIQUETAS QR PARA IMPRIMIR ---------- */
