@@ -7,16 +7,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
 <style>
-:root{color-scheme:light;--verde:#1f4d32;--verde2:#2f6b46;--pasto:#e8f0e3;--tierra:#c8792b;--rojo:#c0392b;--ink:#17231b;--gris:#5d6b62;--linea:#d9e1d6;--bg:#f5f7f3}
+:root{color-scheme:light;--verde:#1f4d32;--verde2:#2f6b46;--pasto:#e8f0e3;--tierra:#c8792b;--rojo:#c0392b;--gris:#5d6b62;--ink:#17231b;--linea:#d9e1d6;--bg:#f5f7f3}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1}
-button,input,select{font:inherit;font-size:16px}
+h1,h2,h3{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.15}
+button,input,select,textarea{font:inherit;font-size:16px}
 button{cursor:pointer;border:0;border-radius:8px;min-height:44px;padding:0 16px;background:var(--verde);color:#fff;font-weight:600}
 button.sec{background:#fff;color:var(--verde);border:1px solid var(--linea)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--tierra);outline-offset:2px}
+button.peligro{background:#fff;color:var(--rojo);border:1px solid #f0c9c4}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{min-height:44px;border:1px solid var(--linea);border-radius:8px;padding:0 12px;background:#fff;color:var(--ink);width:100%}
+textarea{padding:10px 12px;min-height:80px}
+:focus-visible{outline:3px solid var(--tierra);outline-offset:2px}
+label{display:grid;gap:4px;font-weight:500;font-size:14px}
 .oculto{display:none!important}
+.m-solo{display:none}@media(max-width:600px){.m-solo{display:inline}}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 10px;border-radius:99px;background:var(--pasto);color:var(--verde);font-size:13px;font-weight:500;white-space:nowrap}
+.chip.rojo{background:#fdecea;color:var(--rojo)}.chip.tierra{background:#f8ead9;color:#8a4f14}.chip.gris{background:#eceeec;color:var(--gris)}
+.muted{color:var(--gris)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -29,10 +39,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #login .lado svg{position:absolute;inset:0;width:100%;height:100%}
 #login .lado h1{font-size:clamp(36px,5vw,56px);font-weight:800;position:relative}
 #login .lado p{position:relative;max-width:30em;opacity:.85;font-size:17px}
-#login form{align-self:center;justify-self:center;width:min(380px,100% - 32px);display:grid;gap:14px;padding:32px 0}
-#login label{display:grid;gap:6px;font-weight:500}
-#login input{min-height:48px;border:1px solid var(--linea);border-radius:8px;padding:0 14px;background:#fff}
-#msgLogin{min-height:1.5em;color:var(--rojo);font-size:14px}
+#login form,#nuevaClave form{align-self:center;justify-self:center;width:min(380px,100% - 32px);display:grid;gap:14px;padding:32px 0}
+.msg{min-height:1.5em;color:var(--rojo);font-size:14px}
 .link{background:none;color:var(--verde);padding:0;min-height:auto;font-weight:500;text-decoration:underline;justify-self:start}
 @media(max-width:760px){#login{grid-template-columns:1fr}#login .lado{min-height:220px;padding:28px}}
 </style>
@@ -42,13 +50,11 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
       <path d="M0 420 Q150 360 300 400 T600 380 V600 H0Z" fill="#2f6b46"/>
       <path d="M0 480 Q200 430 380 470 T600 460 V600 H0Z" fill="#3d7f55"/>
       <circle cx="470" cy="130" r="60" fill="#c8792b" opacity=".9"/>
-      <g fill="none" stroke="#e8f0e3" stroke-width="2" opacity=".35">
-        <circle cx="200" cy="200" r="40"/><circle cx="200" cy="200" r="80"/><circle cx="200" cy="200" r="120"/>
-      </g>
+      <g fill="none" stroke="#e8f0e3" stroke-width="2" opacity=".35"><circle cx="200" cy="200" r="40"/><circle cx="200" cy="200" r="80"/><circle cx="200" cy="200" r="120"/></g>
       <circle cx="200" cy="200" r="7" fill="#e8f0e3"/>
     </svg>
     <h1>Tu ganado,<br>a la vista.</h1>
-    <p>Sistema de Monitoreo Ganadero. Ubicación, temperatura y alertas de cada animal de tu finca.</p>
+    <p>Sistema de Monitoreo Ganadero. Ubicación, peso, salud y alertas de cada animal de tu finca.</p>
   </div>
   <form id="formLogin" autocomplete="on">
     <h2 style="font-size:28px">Entrar</h2>
@@ -56,132 +62,266 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
     <label>Contraseña<input id="clave" type="password" autocomplete="current-password" required></label>
     <button type="submit" id="btnEntrar">Entrar</button>
     <button type="button" class="link" id="btnOlvido">Olvidé mi contraseña</button>
-    <div id="msgLogin" role="status"></div>
+    <div id="msgLogin" class="msg" role="status"></div>
   </form>
 </section>
 
-<!-- ===== Nueva contraseña (al abrir el enlace de invitación o recuperación) ===== -->
-<section id="nuevaClave" class="oculto" style="min-height:100vh;display:grid;place-items:center;padding:16px">
-  <form id="formClave" style="width:min(380px,100%);display:grid;gap:14px">
+<section id="nuevaClave" class="oculto" style="min-height:100vh;display:grid">
+  <form id="formClave">
     <h2 style="font-size:28px">Crea tu contraseña</h2>
-    <label style="display:grid;gap:6px;font-weight:500">Nueva contraseña (mínimo 8 caracteres)
-      <input id="clave1" type="password" minlength="8" autocomplete="new-password" required style="min-height:48px;border:1px solid var(--linea);border-radius:8px;padding:0 14px">
-    </label>
+    <label>Nueva contraseña (mínimo 8 caracteres)<input id="clave1" type="password" minlength="8" autocomplete="new-password" required></label>
     <button type="submit">Guardar y entrar</button>
-    <div id="msgClave" role="status" style="color:var(--rojo);font-size:14px"></div>
+    <div id="msgClave" class="msg" role="status"></div>
   </form>
 </section>
 
 <!-- ===== Panel ===== -->
 <style>
-header{background:var(--verde);color:#fff;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:10px 20px}
+header{background:var(--verde);color:#fff;position:sticky;top:0;z-index:1000}
+header .barra{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:10px 20px;max-width:1400px;margin:0 auto}
 header .marca{font-family:Archivo;font-weight:800;font-size:22px;letter-spacing:.5px}
-header select{min-height:40px;border-radius:8px;border:0;padding:0 10px;background:#ffffff1f;color:#fff}
+header select{width:auto;min-height:40px;border:0;background:#ffffff1f;color:#fff}
 header select option{color:var(--ink)}
-header .usr{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px;opacity:.95}
-header button{min-height:38px;background:#ffffff1f}
+header .usr{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:14px}
+header .usr button{min-height:38px;background:#ffffff1f}
+nav.tabs{display:flex;gap:4px;padding:0 16px;max-width:1400px;margin:0 auto}
+nav.tabs a{color:#ffffffc0;text-decoration:none;padding:10px 14px;font-weight:600;border-bottom:3px solid transparent;display:flex;gap:8px;align-items:center}
+nav.tabs a.activa{color:#fff;border-bottom-color:var(--tierra)}
+nav.tabs .n{background:var(--rojo);color:#fff;border-radius:99px;font-size:12px;padding:0 7px}
+@media(max-width:700px){
+  header .usr span{display:none}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:var(--verde);justify-content:space-around;padding:0 0 env(safe-area-inset-bottom);z-index:1001}
+  nav.tabs a{flex:1;justify-content:center;border-bottom:0;border-top:3px solid transparent;padding:12px 4px}
+  nav.tabs a.activa{border-top-color:var(--tierra)}
+  body.con-panel{padding-bottom:64px}
+}
 #suspendida{background:#fdecea;color:var(--rojo);padding:10px 20px;font-weight:500}
 main{max-width:1400px;margin:0 auto;padding:16px;display:grid;gap:16px}
 .cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.cifra{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px 16px}
-.cifra b{display:block;font-family:Archivo;font-size:34px;line-height:1.1}
-.cifra span{color:var(--gris);font-size:14px}
+.cifra{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:12px 16px}
+.cifra b{display:block;font-family:Archivo;font-size:30px;line-height:1.1}
+.cifra span{color:var(--gris);font-size:13px}
 .cifra.mal b{color:var(--rojo)}
 @media(max-width:700px){.cifras{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.tarjeta>.tit{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linea)}
+.tarjeta>.tit h2{font-size:18px}
+.tarjeta>.tit .der{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+.tarjeta>.tit button{min-height:38px;padding:0 12px;font-size:14px}
+.vacio{padding:24px 16px;color:var(--gris);text-align:center}
 </style>
 <div id="panel" class="oculto">
   <header>
-    <span class="marca">SMG</span>
-    <select id="selFinca" aria-label="Finca"></select>
-    <div class="usr"><span id="nombreUsr"></span><button id="btnSalir">Salir</button></div>
+    <div class="barra">
+      <span class="marca">SMG</span>
+      <select id="selFinca" aria-label="Finca"></select>
+      <div class="usr"><span id="nombreUsr"></span><button id="btnSalir">Salir</button></div>
+    </div>
+    <nav class="tabs" aria-label="Secciones">
+      <a href="#mapa" data-tab="mapa">Mapa <span class="n oculto" id="navAlertas"></span></a>
+      <a href="#hato" data-tab="hato">Hato</a>
+      <a href="#pesajes" data-tab="pesajes">Pesajes <span class="n oculto" id="navSinId"></span></a>
+    </nav>
   </header>
   <div id="suspendida" class="oculto">Esta finca tiene la suscripción suspendida. Los datos se siguen guardando; comunícate con SMG para reactivarla.</div>
-  <main>
+
+<!-- ===== Pestaña MAPA ===== -->
+<style>
+#alertas{display:grid;gap:8px}
+.alerta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;background:#fff;border:1px solid var(--linea);border-left:5px solid var(--tierra);border-radius:0 10px 10px 0;padding:8px 12px}
+.alerta.retiro,.alerta.fuera_de_zona{border-left-color:var(--rojo)}
+.alerta .tipo{font-weight:600}
+.alerta .der{margin-left:auto;display:flex;gap:6px}
+.alerta button{min-height:36px;font-size:14px;padding:0 12px}
+.cuerpo{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media(max-width:960px){.cuerpo{grid-template-columns:1fr}}
+#mapa{height:min(68vh,620px);min-height:360px}
+.capa.activa{background:var(--verde);color:#fff}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;padding:8px 16px;font-size:13px;color:var(--gris);border-top:1px solid var(--linea)}
+.leyenda i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.marca-animal{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid #fff;color:#fff;font:600 11px Inter,sans-serif;box-shadow:0 1px 4px #0006}
+.marca-animal.sel{width:38px;height:38px;font-size:13px;border-width:3px;border-color:var(--tierra)}
+#nuevaZona{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;background:#f8ead9;border-bottom:1px solid var(--linea)}
+#nuevaZona input{width:auto;flex:1;min-width:160px}
+#listaMini{list-style:none;margin:0;padding:0;max-height:min(68vh,620px);overflow-y:auto}
+#listaMini li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 14px;border-bottom:1px solid var(--linea);cursor:pointer}
+#listaMini li:hover,#listaMini li.sel{background:var(--pasto)}
+#listaMini .pto{width:11px;height:11px;border-radius:50%;margin-top:6px;grid-row:span 2}
+#listaMini .det{grid-column:2/4;color:var(--gris);font-size:13px}
+#zonas{list-style:none;margin:0;padding:0}
+#zonas li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-top:1px solid var(--linea)}
+#zonas li b{flex:1}
+#zonas button{min-height:34px;font-size:13px;padding:0 10px}
+</style>
+  <main id="tab-mapa">
     <div class="cifras">
       <div class="cifra"><b id="cAnimales">–</b><span>animales activos</span></div>
       <div class="cifra"><b id="cSenal">–</b><span>reportando (últimas 2 h)</span></div>
       <div class="cifra" id="boxAlertas"><b id="cAlertas">–</b><span>alertas abiertas</span></div>
-      <div class="cifra"><b id="cActual">–</b><span>última actualización</span></div>
+      <div class="cifra"><b id="cActual">–</b><span>última señal recibida</span></div>
     </div>
-
-<!-- Alertas -->
-<style>
-#alertas{display:grid;gap:8px}
-.alerta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid var(--linea);border-left:5px solid var(--tierra);border-radius:0 10px 10px 0;padding:10px 14px}
-.alerta.retiro{border-left-color:var(--rojo)}
-.alerta .tipo{font-weight:600}
-.alerta .cuando{color:var(--gris);font-size:14px}
-.alerta button{margin-left:auto;min-height:38px}
-</style>
     <section id="alertas" aria-label="Alertas"></section>
-
-<!-- Mapa + hato -->
-<style>
-.cuerpo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:960px){.cuerpo{grid-template-columns:1fr}}
-.tarjeta{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
-.tarjeta .tit{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linea)}
-.tarjeta .tit h2{font-size:18px}
-.tarjeta .tit .der{margin-left:auto;display:flex;gap:6px}
-.tarjeta .tit button{min-height:36px;padding:0 12px;font-size:14px}
-#mapa{height:min(62vh,560px);min-height:340px}
-.capa.activa{background:var(--verde);color:#fff}
-#busca{width:100%;min-height:44px;border:0;border-bottom:1px solid var(--linea);padding:0 16px}
-#lista{list-style:none;margin:0;padding:0;max-height:min(62vh,560px);overflow-y:auto}
-#lista li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;padding:10px 16px;border-bottom:1px solid var(--linea);cursor:pointer}
-#lista li:hover,#lista li.sel{background:var(--pasto)}
-#lista .pto{width:12px;height:12px;border-radius:50%;margin-top:5px;grid-row:span 2}
-#lista .nom{font-weight:600}
-#lista .det{grid-column:2/4;color:var(--gris);font-size:13px}
-#lista .bat{font-size:13px;font-weight:500;text-align:right}
-</style>
     <div class="cuerpo">
       <div class="tarjeta">
         <div class="tit"><h2>Mapa del hato</h2>
-          <div class="der"><button class="sec capa activa" data-capa="sat">Satélite</button><button class="sec capa" data-capa="calle">Mapa</button></div>
+          <div class="der">
+            <button class="sec capa activa" data-capa="sat">Satélite</button><button class="sec capa" data-capa="calle">Calles</button>
+            <button class="sec solo-dueno" id="btnDibujar">Dibujar zona</button>
+          </div>
+        </div>
+        <div id="nuevaZona" class="oculto">
+          <span id="txtZona">Haz clic en el mapa para marcar cada esquina; cierra la figura tocando el primer punto.</span>
+          <input id="nombreZona" class="oculto" placeholder="Nombre de la zona, ej. Potrero norte" aria-label="Nombre de la zona">
+          <button id="btnGuardarZona" class="oculto">Guardar zona</button>
+          <button class="sec" id="btnCancelarZona">Cancelar</button>
         </div>
         <div id="mapa" role="region" aria-label="Mapa con la posición de cada animal"></div>
+        <div class="leyenda">
+          <span><i style="background:#2f6b46"></i>Normal</span><span><i style="background:#c0392b"></i>Con alerta</span>
+          <span><i style="background:#8a958d"></i>Sin señal (más de 2 h)</span><span><i style="background:transparent;border:2px dashed #c8792b;border-radius:2px"></i>Zona permitida</span>
+        </div>
+        <ul id="zonas" aria-label="Zonas permitidas"></ul>
       </div>
       <div class="tarjeta">
-        <div class="tit"><h2>Hato</h2></div>
-        <input id="busca" type="search" placeholder="Buscar por nombre, arete o collar" aria-label="Buscar animal">
-        <ul id="lista"></ul>
+        <div class="tit"><h2>Animales</h2></div>
+        <input id="buscaMini" type="search" placeholder="Buscar nombre, arete o collar" aria-label="Buscar animal" style="border:0;border-bottom:1px solid var(--linea);border-radius:0">
+        <ul id="listaMini"></ul>
       </div>
     </div>
+  </main>
 
-<!-- Ficha del animal -->
+<!-- ===== Pestaña HATO ===== -->
 <style>
-#ficha .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--linea)}
-#ficha .datos div{background:#fff;padding:12px 16px}
-#ficha .datos b{display:block;font-family:Archivo;font-size:22px}
-#ficha .datos span{color:var(--gris);font-size:13px}
-#ficha .graf{padding:16px}
-#ficha .graf h3{font-size:15px;margin-bottom:8px}
-#ficha svg{width:100%;height:180px;display:block}
-#ficha .graf p{color:var(--gris);font-size:13px;margin:6px 0 0}
+.filtros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px 16px;border-bottom:1px solid var(--linea)}
+.filtros label{font-size:13px}
+#cajaFiltros summary{display:none}
+@media(max-width:600px){#cajaFiltros summary{display:block;padding:12px 16px;font-weight:600;color:var(--verde);cursor:pointer;border-bottom:1px solid var(--linea)}
+  .stack td.m-no{display:none}.stack td.m-tit{padding-inline-start:12px;font-size:15px}.stack td.m-tit::before{display:none}
+  .stack td{padding-block:1px}}
+.resumen{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--linea)}
+.resumen button{min-height:32px;padding:0 12px;font-size:13px;border-radius:99px;background:var(--pasto);color:var(--verde);font-weight:500}
+.resumen button.activo{background:var(--verde);color:#fff}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--linea);white-space:nowrap}
+th{font-size:13px;color:var(--gris);font-weight:600;cursor:pointer;user-select:none;background:#fafbf9}
+th[data-orden]::after{content:" ↕";opacity:.4}
+th.asc::after{content:" ↑";opacity:1}th.desc::after{content:" ↓";opacity:1}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--pasto)}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--linea)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--gris)}.stack td:empty{display:none}}
 </style>
-    <section id="ficha" class="tarjeta oculto" aria-live="polite">
-      <div class="tit"><h2 id="fNombre"></h2><div class="der"><button class="sec" id="btnCerrarFicha">Cerrar</button></div></div>
-      <div class="datos" id="fDatos"></div>
-      <div class="graf">
-        <h3>Temperatura de piel y ambiente, últimas 24 h</h3>
-        <svg id="fGraf" role="img" aria-label="Gráfica de temperatura"></svg>
-        <p>La línea verde es la piel del cuello; la naranja, el ambiente. El recorrido de las últimas 24 h se dibuja en el mapa.</p>
+  <main id="tab-hato" class="oculto">
+    <div class="tarjeta">
+      <div class="tit"><h2 id="tituloHato">Hato</h2>
+        <div class="der"><button class="sec" id="btnLimpiar">Limpiar filtros</button><button class="solo-dueno" id="btnNuevo">+ Agregar animal</button></div>
       </div>
-    </section>
+      <details id="cajaFiltros"><summary>Filtros</summary>
+      <div class="filtros">
+        <label>Buscar<input id="fBusca" type="search" placeholder="Nombre, arete, RFID…"></label>
+        <label>Especie<select id="fEspecie"></select></label>
+        <label>Sexo<select id="fSexo"></select></label>
+        <label>Categoría<select id="fCategoria"></select></label>
+        <label>Estado reproductivo<select id="fEstado"></select></label>
+        <label>Lote<select id="fLote"></select></label>
+        <label>Edad<select id="fEdad"></select></label>
+      </div></details>
+      <div class="resumen" id="resumenCat" aria-label="Filtrar por categoría"></div>
+      <div class="scroll">
+        <table class="stack"><thead><tr id="cabHato"></tr></thead><tbody id="cuerpoHato"></tbody></table>
+      </div>
+    </div>
+  </main>
+
+<!-- ===== Pestaña PESAJES ===== -->
+<style>
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.dos{grid-template-columns:1fr}}
+.barras{padding:12px 16px;display:grid;gap:8px}
+.barra-fila{display:grid;grid-template-columns:110px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14px;cursor:pointer}
+.barra-fila .pista{height:14px;background:#eef2ec;border-radius:4px;overflow:hidden}
+.barra-fila .pista i{display:block;height:100%;background:var(--verde2);border-radius:4px}
+.barra-fila .pista i.neg{background:var(--rojo)}
+.barra-fila b{text-align:right;font-variant-numeric:tabular-nums}
+.sinid{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px;border-top:1px solid var(--linea)}
+.sinid select{width:auto;flex:1;min-width:160px}
+.sinid button{min-height:38px;font-size:14px}
+</style>
+  <main id="tab-pesajes" class="oculto">
+    <div class="cifras">
+      <div class="cifra"><b id="pUltimo">–</b><span>último pesaje</span></div>
+      <div class="cifra"><b id="pPesados">–</b><span>animales pesados ese día</span></div>
+      <div class="cifra"><b id="pGdp">–</b><span>ganancia diaria promedio (30 días)</span></div>
+      <div class="cifra" id="boxSinId"><b id="pSinId">–</b><span>RFID sin identificar</span></div>
+    </div>
+    <div class="tarjeta" id="cajaSinId">
+      <div class="tit"><h2>Pesajes con RFID no registrado</h2></div>
+      <div id="listaSinId"></div>
+    </div>
+    <div class="dos">
+      <div class="tarjeta">
+        <div class="tit"><h2>Ganancia diaria por animal</h2><span class="muted" style="font-size:13px">kg/día, tendencia de 30 días</span></div>
+        <div class="barras" id="barrasGdp"></div>
+      </div>
+      <div class="tarjeta">
+        <div class="tit"><h2>Última sesión de pesaje</h2></div>
+        <div class="scroll"><table class="stack"><thead><tr><th>Animal</th><th>Hora</th><th class="num">Peso</th><th class="num">Cambio</th></tr></thead><tbody id="cuerpoSesion"></tbody></table></div>
+      </div>
+    </div>
   </main>
 </div>
 
+<!-- ===== Ficha del animal (panel lateral) ===== -->
+<style>
+#velo{position:fixed;inset:0;background:#0006;z-index:1500}
+#ficha{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:#fff;z-index:1600;display:flex;flex-direction:column;box-shadow:-4px 0 24px #0003}
+#ficha .cab{background:var(--verde);color:#fff;padding:16px 20px;display:grid;gap:8px}
+#ficha .cab .fila{display:flex;gap:10px;align-items:start}
+#ficha .cab h2{font-size:24px;flex:1}
+#ficha .cab button{background:#ffffff1f;min-height:38px}
+#ficha .cab .chip{background:#ffffff26;color:#fff}
+#ficha .cab .chip.rojo{background:#fdecea;color:var(--rojo)}
+#fichaTabs{display:flex;border-bottom:1px solid var(--linea);overflow-x:auto}
+#fichaTabs button{background:none;color:var(--gris);border-radius:0;border-bottom:3px solid transparent;flex:none}
+#fichaTabs button.activa{color:var(--verde);border-bottom-color:var(--tierra)}
+#fichaCuerpo{overflow-y:auto;flex:1;padding:16px 20px 32px;display:grid;gap:16px;align-content:start}
+.datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--linea);border:1px solid var(--linea);border-radius:10px;overflow:hidden}
+.datos div{background:#fff;padding:10px 14px}
+.datos b{display:block;font-size:17px;font-family:Archivo}
+.datos span{color:var(--gris);font-size:12px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form .ancho{grid-column:1/-1}
+@media(max-width:480px){.form{grid-template-columns:1fr}}
+.graf{width:100%;height:200px;display:block}
+.eventos{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.eventos li{display:grid;grid-template-columns:90px minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-bottom:1px solid var(--linea)}
+.eventos .f{color:var(--gris);font-size:13px}
+.eventos .t{font-weight:600}
+.eventos .d{grid-column:2/4;font-size:14px;color:var(--gris)}
+.eventos button{min-height:30px;font-size:12px;padding:0 8px}
+.filaBotones{display:flex;flex-wrap:wrap;gap:8px}
+</style>
+<div id="velo" class="oculto"></div>
+<aside id="ficha" class="oculto" aria-modal="true" role="dialog" aria-labelledby="fNombre">
+  <div class="cab">
+    <div class="fila"><h2 id="fNombre"></h2><button id="btnCerrarFicha" aria-label="Cerrar ficha">Cerrar</button></div>
+    <div id="fChips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+  </div>
+  <div id="fichaTabs" role="tablist"></div>
+  <div id="fichaCuerpo"></div>
+</aside>
+
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
 {
 const SUPABASE_URL = 'https://eusyjgnnfcaypfbwwsjx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VzumRs-5TB29Gt0LbX5-yg_pZy35t9p';
-// Se lee antes de crear el cliente, porque la librería borra el enlace de la dirección al procesarlo.
-const vieneDeEnlace = /type=(invite|recovery)/.test(location.hash);
+const vieneDeEnlace = /type=(invite|recovery)/.test(location.hash);   // leer antes de crear el cliente
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+/* ---------- Utilidades ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pctBat = mv => mv == null ? null : Math.max(0, Math.min(100, Math.round((mv - 3300) / 9)));
@@ -192,20 +332,44 @@ const hace = t => {
   const h = Math.round(m / 60); if (h < 48) return `hace ${h} h`;
   return `hace ${Math.round(h / 24)} días`;
 };
-const hora = t => new Date(t).toLocaleString('es-DO', {hour:'numeric', minute:'2-digit', day:'numeric', month:'short'});
-const SIN_SENAL_MIN = 120;
-const estadoDe = a => {
-  if (!a.medido_en || (Date.now() - new Date(a.medido_en)) / 60000 > SIN_SENAL_MIN) return {c:'#8a958d', t:'Sin señal'};
-  if (alertasAbiertas.some(x => x.animal_id === a.animal_id)) return {c:'#c0392b', t:'Con alerta'};
-  return {c:'#2f6b46', t:'Normal'};
-};
-const NOMBRE_ALERTA = {retiro:'Collar cortado o abierto', bateria_baja:'Batería baja', sin_senal:'Sin señal', temperatura:'Temperatura fuera de lo normal', fuera_de_zona:'Fuera de la zona'};
+const fecha = t => t ? new Date(t.length === 10 ? t + 'T12:00' : t).toLocaleDateString('es-DO', { day: 'numeric', month: 'short', year: 'numeric' }) : '–';
+const horaC = t => new Date(t).toLocaleTimeString('es-DO', { hour: 'numeric', minute: '2-digit' });
+const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const edadTxt = m => m == null ? '–' : m < 24 ? `${m} ${m === 1 ? 'mes' : 'meses'}` : `${Math.floor(m / 12)} años${m % 12 ? ' ' + (m % 12) + ' m' : ''}`;
+const kg = v => v == null ? '–' : `${Number(v).toLocaleString('es-DO', { maximumFractionDigits: 1 })} kg`;
+const gdpTxt = v => v == null ? '–' : `${v > 0 ? '+' : ''}${Number(v).toFixed(2)} kg/d`;
 
-let fincas = [], fincaId = null, hato = [], alertasAbiertas = [], seleccion = null, ultimasLecturas = null, usuarioActivo = null;
-let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capas, primeraVista = true;
+const SIN_SENAL_MIN = 120;
+const ESPECIES = { bovino: 'Bovino', ovino: 'Ovino', caprino: 'Caprino' };
+const CATEGORIAS = {
+  bovino: ['vaca', 'novilla', 'ternera', 'ternero', 'torete', 'novillo', 'toro', 'buey'],
+  ovino: ['oveja', 'borrega', 'cordera', 'cordero', 'carnero'],
+  caprino: ['cabra', 'chiva', 'cabrita', 'cabrito', 'chivo']
+};
+const ESTADOS = { vacia: 'Vacía', prenada: 'Preñada', lactando: 'Lactando', seca: 'Seca', no_aplica: 'No aplica' };
+const PROPOSITOS = { leche: 'Leche', carne: 'Carne', doble: 'Doble propósito', reproduccion: 'Reproducción' };
+const SEXOS = { hembra: 'Hembra', macho: 'Macho' };
+const EVENTOS = { vacuna: 'Vacuna', desparasitacion: 'Desparasitación', tratamiento: 'Tratamiento', celo: 'Celo', inseminacion: 'Inseminación',
+  monta: 'Monta', diagnostico_prenez: 'Diagnóstico de preñez', parto: 'Parto', aborto: 'Aborto', destete: 'Destete', venta: 'Venta', muerte: 'Muerte', otro: 'Otro' };
+const NOMBRE_ALERTA = { retiro: 'Collar cortado o abierto', bateria_baja: 'Batería baja', sin_senal: 'Sin señal', temperatura: 'Temperatura fuera de lo normal', fuera_de_zona: 'Fuera de la zona' };
+const EDADES = { '': 'Todas', '0-11': 'Menos de 1 año', '12-23': '1 a 2 años', '24-59': '2 a 5 años', '60-999': 'Más de 5 años' };
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const opciones = (obj, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
+
+/* ---------- Estado ---------- */
+let fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, usuarioActivo = null;
+let seleccion = null, ultimasLecturas = null, orden = { col: 'arete', dir: 1 }, filtroCat = '';
+let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capaZonas = L.layerGroup(), capas, primeraVista = true, dibujo = null, zonaNueva = null;
+
+const estadoDe = a => {
+  if (!a.medido_en || (Date.now() - new Date(a.medido_en)) / 60000 > SIN_SENAL_MIN) return { c: '#8a958d', t: 'Sin señal' };
+  if (alertas.some(x => x.animal_id === a.animal_id)) return { c: '#c0392b', t: 'Con alerta' };
+  return { c: '#2f6b46', t: 'Normal' };
+};
 
 function mostrar(vista) {
   for (const v of ['login', 'nuevaClave', 'panel']) $(v).classList.toggle('oculto', v !== vista);
+  document.body.classList.toggle('con-panel', vista === 'panel');
 }
 
 /* ---------- Sesión ---------- */
@@ -223,6 +387,7 @@ $('btnOlvido').addEventListener('click', async () => {
   $('msgLogin').style.color = error ? 'var(--rojo)' : 'var(--verde)';
   $('msgLogin').textContent = error ? 'No se pudo enviar el correo. Intenta más tarde.' : 'Te enviamos un correo para cambiar la contraseña.';
 });
+let pideClave = vieneDeEnlace;
 $('formClave').addEventListener('submit', async e => {
   e.preventDefault();
   const { error } = await sb.auth.updateUser({ password: $('clave1').value });
@@ -234,11 +399,8 @@ $('formClave').addEventListener('submit', async e => {
   iniciarPanel();
 });
 $('btnSalir').addEventListener('click', () => sb.auth.signOut());
-
-let pideClave = vieneDeEnlace;
 sb.auth.onAuthStateChange((evento, sesion) => {
-  // setTimeout: no se deben hacer consultas a Supabase dentro de este aviso.
-  setTimeout(() => {
+  setTimeout(() => {   // no consultar Supabase dentro de este aviso
     if (evento === 'PASSWORD_RECOVERY') pideClave = true;
     if (evento === 'SIGNED_OUT' || !sesion) { usuarioActivo = null; mostrar('login'); return; }
     if (pideClave) { mostrar('nuevaClave'); return; }
@@ -246,177 +408,511 @@ sb.auth.onAuthStateChange((evento, sesion) => {
   }, 0);
 });
 
-/* ---------- Panel ---------- */
+/* ---------- Arranque del panel ---------- */
 async function iniciarPanel() {
   mostrar('panel');
   if (!mapa) crearMapa();
   const { data: { user } } = await sb.auth.getUser();
   const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin').eq('id', user.id).maybeSingle();
-  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (perfil?.es_admin ? ' · administrador' : '');
+  esAdmin = !!perfil?.es_admin;
+  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esAdmin ? ' · administrador' : '');
   const { data } = await sb.from('fincas').select('id, nombre, municipio, estado').order('nombre');
   fincas = data || [];
-  $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('')
-    || '<option>Sin fincas asignadas</option>';
+  $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('') || '<option>Sin fincas asignadas</option>';
   let guardada = null; try { guardada = localStorage.getItem('smg_finca'); } catch {}
   fincaId = fincas.some(f => f.id === guardada) ? guardada : fincas[0]?.id;
   if (fincaId) $('selFinca').value = fincaId;
-  primeraVista = true;
-  await cargar();
+  prepararFiltros();
+  await cambiarFinca();
+  irA(location.hash.slice(1) || 'mapa');
 }
 $('selFinca').addEventListener('change', () => {
-  fincaId = $('selFinca').value; primeraVista = true; cerrarFicha();
+  fincaId = $('selFinca').value;
   try { localStorage.setItem('smg_finca', fincaId); } catch {}
-  cargar();
+  cerrarFicha(); cambiarFinca();
 });
+async function cambiarFinca() {
+  if (!fincaId) return;
+  primeraVista = true;
+  if (esAdmin) esDueno = true;
+  else {
+    const { data: { user } } = await sb.auth.getUser();
+    const { data } = await sb.from('miembros_finca').select('rol').eq('finca_id', fincaId).eq('usuario_id', user.id).maybeSingle();
+    esDueno = data?.rol === 'dueno';
+  }
+  document.querySelectorAll('.solo-dueno').forEach(b => b.classList.toggle('oculto', !esDueno));
+  $('suspendida').classList.toggle('oculto', fincas.find(f => f.id === fincaId)?.estado !== 'suspendida');
+  await cargar();
+}
 
 async function cargar() {
   if (!fincaId) return;
-  const finca = fincas.find(f => f.id === fincaId);
-  $('suspendida').classList.toggle('oculto', finca?.estado !== 'suspendida');
-  const [h, a] = await Promise.all([
-    sb.from('estado_hato').select('*').eq('finca_id', fincaId).order('arete'),
-    sb.from('alertas').select('id, tipo, mensaje, creada_en, animal_id, animales(nombre, arete)').eq('finca_id', fincaId).is('atendida_en', null).order('creada_en', { ascending: false })
+  const [h, a, z, s] = await Promise.all([
+    sb.from('estado_hato').select('*').eq('finca_id', fincaId),
+    sb.from('alertas').select('id, tipo, mensaje, creada_en, animal_id, animales(nombre, arete)').eq('finca_id', fincaId).is('atendida_en', null).order('creada_en', { ascending: false }),
+    sb.from('zonas').select('id, nombre, geojson, activa').eq('finca_id', fincaId).order('creado_en'),
+    sb.from('pesajes').select('id', { count: 'exact', head: true }).eq('finca_id', fincaId).is('animal_id', null)
   ]);
-  hato = h.data || []; alertasAbiertas = a.data || [];
-  pintarCifras(); pintarAlertas(); pintarLista(); pintarMapa();
-  if (seleccion) abrirFicha(seleccion, false);
+  hato = h.data || []; alertas = a.data || []; zonas = z.data || [];
+  const sinId = s.count || 0;
+  $('navAlertas').textContent = alertas.length; $('navAlertas').classList.toggle('oculto', !alertas.length);
+  $('navSinId').textContent = sinId; $('navSinId').classList.toggle('oculto', !sinId);
+  pintarCifras(); pintarAlertas(); pintarListaMini(); pintarMapa(); pintarZonas(); actualizarLotes(); pintarHato();
+  if (vistaActual === 'pesajes') cargarPesajes();
+  if (seleccion && !$('ficha').classList.contains('oculto')) pintarCabFicha();
 }
 
+/* ---------- Navegación por pestañas ---------- */
+let vistaActual = 'mapa';
+function irA(tab) {
+  if (!['mapa', 'hato', 'pesajes'].includes(tab)) tab = 'mapa';
+  vistaActual = tab;
+  for (const t of ['mapa', 'hato', 'pesajes']) $('tab-' + t).classList.toggle('oculto', t !== tab);
+  document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('activa', a.dataset.tab === tab));
+  if (tab === 'mapa') setTimeout(() => mapa.invalidateSize(), 50);
+  if (tab === 'pesajes') cargarPesajes();
+}
+addEventListener('hashchange', () => irA(location.hash.slice(1)));
+
+/* ---------- MAPA ---------- */
 function pintarCifras() {
-  const reportando = hato.filter(x => x.medido_en && (Date.now() - new Date(x.medido_en)) / 60000 <= SIN_SENAL_MIN).length;
+  const rep = hato.filter(x => x.medido_en && (Date.now() - new Date(x.medido_en)) / 60000 <= SIN_SENAL_MIN).length;
   $('cAnimales').textContent = hato.length;
-  $('cSenal').textContent = `${reportando}/${hato.length}`;
-  $('cAlertas').textContent = alertasAbiertas.length;
-  $('boxAlertas').classList.toggle('mal', alertasAbiertas.length > 0);
+  $('cSenal').textContent = `${rep}/${hato.length}`;
+  $('cAlertas').textContent = alertas.length;
+  $('boxAlertas').classList.toggle('mal', alertas.length > 0);
   const ult = hato.map(x => x.medido_en).filter(Boolean).sort().pop();
   $('cActual').textContent = ult ? hace(ult) : '–';
 }
-
 function pintarAlertas() {
-  $('alertas').innerHTML = alertasAbiertas.map(x => `
+  $('alertas').innerHTML = alertas.map(x => `
     <div class="alerta ${esc(x.tipo)}">
       <span class="tipo">${esc(NOMBRE_ALERTA[x.tipo] || x.tipo)}</span>
-      <span>${esc(x.animales ? `${x.animales.nombre || ''} (arete ${x.animales.arete || '–'})` : '')}</span>
-      <span class="cuando">${esc(hace(x.creada_en))}</span>
-      <button class="sec" data-ver="${esc(x.animal_id)}">Ver en el mapa</button>
-      <button data-atender="${esc(x.id)}">Marcar atendida</button>
+      <span>${esc(x.animales ? `${x.animales.nombre || ''} · arete ${x.animales.arete || '–'}` : '')}</span>
+      <span class="muted" style="font-size:13px">${esc(hace(x.creada_en))}</span>
+      <span class="der"><button class="sec" data-ver="${esc(x.animal_id)}">Ver animal</button><button data-atender="${esc(x.id)}">Atendida</button></span>
     </div>`).join('');
 }
 $('alertas').addEventListener('click', async e => {
-  const ver = e.target.dataset.ver, at = e.target.dataset.atender;
-  if (ver) abrirFicha(ver, true);
-  if (at) {
-    e.target.disabled = true;
-    await sb.from('alertas').update({ atendida_en: new Date().toISOString() }).eq('id', at);
-    cargar();
-  }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.ver) { verEnMapa(b.dataset.ver); abrirFicha(b.dataset.ver); }
+  if (b.dataset.atender) { b.disabled = true; await sb.from('alertas').update({ atendida_en: new Date().toISOString() }).eq('id', b.dataset.atender); cargar(); }
 });
 
-function pintarLista() {
-  const q = $('busca').value.trim().toLowerCase();
-  const filas = hato.filter(a => !q || [a.nombre, a.arete, a.collar].some(v => String(v || '').toLowerCase().includes(q)));
-  $('lista').innerHTML = filas.map(a => {
-    const st = estadoDe(a), b = pctBat(a.bateria_mv);
-    return `<li data-id="${esc(a.animal_id)}" class="${a.animal_id === seleccion ? 'sel' : ''}" tabindex="0">
-      <span class="pto" style="background:${st.c}" title="${st.t}"></span>
-      <span class="nom">${esc(a.nombre || 'Sin nombre')} <small style="color:var(--gris);font-weight:400">· ${esc(a.arete || '–')}</small></span>
-      <span class="bat" style="color:${b != null && b < 15 ? 'var(--rojo)' : 'inherit'}">${b == null ? '' : b + ' %'}</span>
-      <span class="det">${esc(a.collar || 'sin collar')} · ${esc(hace(a.medido_en))}${a.temp_piel != null ? ' · piel ' + esc(a.temp_piel) + ' °C' : ''}</span>
-    </li>`;
-  }).join('') || '<li style="cursor:default;color:var(--gris)">No hay animales que coincidan.</li>';
-}
-$('busca').addEventListener('input', pintarLista);
-$('lista').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) abrirFicha(li.dataset.id, true); });
-$('lista').addEventListener('keydown', e => { const li = e.target.closest('li[data-id]'); if (li && e.key === 'Enter') abrirFicha(li.dataset.id, true); });
-
-/* ---------- Mapa ---------- */
 function crearMapa() {
-  mapa = L.map('mapa', { zoomControl: true }).setView([19.22, -70.53], 13);
+  mapa = L.map('mapa').setView([19.22, -70.53], 13);
   capas = {
     sat: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imágenes © Esri' }),
     calle: L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' })
   };
-  capas.sat.addTo(mapa); recorrido.addTo(mapa); marcas.addTo(mapa);
+  capas.sat.addTo(mapa); capaZonas.addTo(mapa); recorrido.addTo(mapa); marcas.addTo(mapa);
   document.querySelectorAll('.capa').forEach(b => b.addEventListener('click', () => {
     document.querySelectorAll('.capa').forEach(x => x.classList.toggle('activa', x === b));
     for (const k in capas) mapa.removeLayer(capas[k]);
     capas[b.dataset.capa].addTo(mapa).bringToBack();
   }));
+  mapa.on(L.Draw.Event.CREATED, e => {
+    zonaNueva = e.layer; capaZonas.addLayer(zonaNueva);
+    $('txtZona').textContent = 'Ponle nombre a la zona:';
+    $('nombreZona').classList.remove('oculto'); $('btnGuardarZona').classList.remove('oculto'); $('nombreZona').focus();
+  });
 }
-
 function pintarMapa() {
   marcas.clearLayers();
   const pts = [];
   for (const a of hato) {
     if (a.lat == null || a.lon == null) continue;
-    const st = estadoDe(a);
-    const m = L.circleMarker([a.lat, a.lon], {
-      radius: a.animal_id === seleccion ? 11 : 8, color: '#fff', weight: 2, fillColor: st.c, fillOpacity: 1
-    }).bindTooltip(`${esc(a.nombre || '')} · ${esc(a.arete || '')}`, { direction: 'top' })
-      .on('click', () => abrirFicha(a.animal_id, false));
-    marcas.addLayer(m); pts.push([a.lat, a.lon]);
+    const st = estadoDe(a), sel = a.animal_id === seleccion;
+    const icono = L.divIcon({ className: '', iconSize: sel ? [38, 38] : [30, 30],
+      html: `<div class="marca-animal${sel ? ' sel' : ''}" style="background:${st.c}">${esc(a.arete || '?')}</div>` });
+    marcas.addLayer(L.marker([a.lat, a.lon], { icon: icono, title: `${a.nombre || ''} · ${a.arete || ''}`, zIndexOffset: sel ? 1000 : 0 })
+      .bindTooltip(`${esc(a.nombre || '')} · ${esc(st.t)}`, { direction: 'top', offset: [0, -14] })
+      .on('click', () => abrirFicha(a.animal_id)));
+    pts.push([a.lat, a.lon]);
   }
-  if (primeraVista && pts.length) { mapa.fitBounds(pts, { padding: [40, 40], maxZoom: 17 }); primeraVista = false; }
+  if (primeraVista) {
+    const zb = zonas.filter(z => z.activa).flatMap(z => z.geojson.coordinates[0].map(([lo, la]) => [la, lo]));
+    const todo = pts.concat(zb);
+    if (todo.length) { mapa.fitBounds(todo, { padding: [30, 30], maxZoom: 17 }); primeraVista = false; }
+  }
 }
-
-/* ---------- Ficha ---------- */
-async function abrirFicha(id, centrar) {
-  seleccion = id;
+function verEnMapa(id) {
   const a = hato.find(x => x.animal_id === id);
-  if (!a) return;
-  pintarLista(); pintarMapa();
-  const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
-  const [{ data: lect }, { data: pes }] = await Promise.all([
-    sb.from('lecturas').select('medido_en, lat, lon, temp_piel, temp_ambiente, bateria_mv, actividad, rssi')
-      .eq('animal_id', id).gte('medido_en', desde).order('medido_en'),
-    sb.from('pesajes').select('peso_kg, medido_en').eq('animal_id', id).order('medido_en', { ascending: false }).limit(1)
-  ]);
-  if (seleccion !== id) return;
-  const L24 = lect || [], ult = L24[L24.length - 1] || {};
-  $('fNombre').textContent = `${a.nombre || 'Sin nombre'} · arete ${a.arete || '–'}`;
-  const b = pctBat(a.bateria_mv);
-  const datos = [
-    ['Estado', estadoDe(a).t], ['Collar', a.collar || 'sin collar'], ['Última señal', hace(a.medido_en)],
-    ['Batería', b == null ? '–' : b + ' %'], ['Piel', a.temp_piel != null ? a.temp_piel + ' °C' : '–'],
-    ['Ambiente', ult.temp_ambiente != null ? ult.temp_ambiente + ' °C' : '–'],
-    ['Señal (RSSI)', ult.rssi != null ? ult.rssi + ' dBm' : '–'],
-    ['Último peso', pes?.[0] ? `${pes[0].peso_kg} kg` : 'sin pesajes'], ['Especie', a.especie]
-  ];
-  $('fDatos').innerHTML = datos.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('');
-  $('ficha').classList.remove('oculto');
-
-  recorrido.clearLayers();
-  const ruta = L24.filter(r => r.lat != null).map(r => [r.lat, r.lon]);
-  if (ruta.length > 1) recorrido.addLayer(L.polyline(ruta, { color: '#c8792b', weight: 3, opacity: .9 }));
-  if (centrar && a.lat != null) mapa.setView([a.lat, a.lon], Math.max(mapa.getZoom(), 16));
-  if (centrar) $('mapa').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  ultimasLecturas = L24;
-  grafica(L24);
+  location.hash = 'mapa';
+  seleccion = id; pintarMapa(); pintarListaMini();
+  if (a?.lat != null) setTimeout(() => mapa.setView([a.lat, a.lon], Math.max(mapa.getZoom(), 17)), 80);
 }
-function cerrarFicha() { seleccion = null; ultimasLecturas = null; recorrido.clearLayers(); $('ficha').classList.add('oculto'); pintarLista(); pintarMapa(); }
-$('btnCerrarFicha').addEventListener('click', cerrarFicha);
 
-function grafica(filas) {
-  const svg = $('fGraf'), W = svg.clientWidth || 600, H = 180, P = { l: 36, r: 10, t: 10, b: 24 };
+function pintarListaMini() {
+  const q = $('buscaMini').value.trim().toLowerCase();
+  const filas = hato.filter(a => !q || [a.nombre, a.arete, a.collar, a.rfid].some(v => String(v || '').toLowerCase().includes(q)))
+    .sort((a, b) => String(a.arete).localeCompare(String(b.arete), 'es', { numeric: true }));
+  $('listaMini').innerHTML = filas.map(a => {
+    const st = estadoDe(a), b = pctBat(a.bateria_mv);
+    return `<li data-id="${esc(a.animal_id)}" class="${a.animal_id === seleccion ? 'sel' : ''}" tabindex="0">
+      <span class="pto" style="background:${st.c}"></span>
+      <span><b>${esc(a.nombre || 'Sin nombre')}</b> <span class="muted">· ${esc(a.arete || '–')}</span></span>
+      <span style="font-size:13px;color:${b != null && b < 15 ? 'var(--rojo)' : 'inherit'}">${b == null ? '' : b + ' %'}</span>
+      <span class="det">${esc(hace(a.medido_en))}${a.temp_piel != null ? ' · piel ' + esc(a.temp_piel) + ' °C' : ''}</span></li>`;
+  }).join('') || '<li class="vacio" style="cursor:default">Sin resultados</li>';
+}
+$('buscaMini').addEventListener('input', pintarListaMini);
+$('listaMini').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) { verEnMapa(li.dataset.id); } });
+$('listaMini').addEventListener('keydown', e => { const li = e.target.closest('li[data-id]'); if (li && e.key === 'Enter') abrirFicha(li.dataset.id); });
+
+/* Zonas */
+function pintarZonas() {
+  capaZonas.clearLayers();
+  for (const z of zonas) {
+    const capa = L.geoJSON(z.geojson, { style: { color: '#c8792b', weight: 3, dashArray: z.activa ? '8 6' : '2 8', fillColor: '#c8792b', fillOpacity: z.activa ? .08 : 0, opacity: z.activa ? 1 : .5 } })
+      .bindTooltip(esc(z.nombre) + (z.activa ? '' : ' (desactivada)'), { sticky: true });
+    capaZonas.addLayer(capa);
+  }
+  $('zonas').innerHTML = zonas.length ? zonas.map(z => `<li><b>${esc(z.nombre)}</b>
+      <span class="chip ${z.activa ? '' : 'gris'}">${z.activa ? 'Vigilando' : 'Desactivada'}</span>
+      ${esDueno ? `<button class="sec" data-zact="${esc(z.id)}">${z.activa ? 'Desactivar' : 'Activar'}</button><button class="peligro" data-zdel="${esc(z.id)}">Borrar</button>` : ''}</li>`).join('')
+    : `<li class="muted" style="font-size:14px">No hay zonas. ${esDueno ? 'Usa «Dibujar zona» para marcar los potreros: si un animal sale, te llega una alerta.' : ''}</li>`;
+}
+$('btnDibujar').addEventListener('click', () => {
+  if (dibujo) return;
+  $('nuevaZona').classList.remove('oculto');
+  $('txtZona').textContent = 'Haz clic en el mapa para marcar cada esquina; cierra la figura tocando el primer punto.';
+  dibujo = new L.Draw.Polygon(mapa, { allowIntersection: false, showArea: false, shapeOptions: { color: '#c8792b', weight: 3 } });
+  dibujo.enable();
+});
+function terminarDibujo() {
+  dibujo?.disable(); dibujo = null;
+  if (zonaNueva) { capaZonas.removeLayer(zonaNueva); zonaNueva = null; }
+  $('nuevaZona').classList.add('oculto'); $('nombreZona').classList.add('oculto'); $('btnGuardarZona').classList.add('oculto'); $('nombreZona').value = '';
+}
+$('btnCancelarZona').addEventListener('click', terminarDibujo);
+$('btnGuardarZona').addEventListener('click', async () => {
+  if (!zonaNueva) return;
+  const geo = zonaNueva.toGeoJSON().geometry;
+  $('btnGuardarZona').disabled = true;
+  const { error } = await sb.from('zonas').insert({ finca_id: fincaId, nombre: $('nombreZona').value.trim() || 'Zona', geojson: geo });
+  $('btnGuardarZona').disabled = false;
+  if (error) { $('txtZona').textContent = 'No se pudo guardar: ' + error.message; return; }
+  terminarDibujo(); cargar();
+});
+$('zonas').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.zact) { const z = zonas.find(x => x.id === b.dataset.zact); await sb.from('zonas').update({ activa: !z.activa }).eq('id', z.id); cargar(); }
+  if (b.dataset.zdel) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Toca otra vez'; return; }
+    await sb.from('zonas').delete().eq('id', b.dataset.zdel); cargar();
+  }
+});
+
+/* ---------- HATO ---------- */
+const COLS = [
+  ['arete', 'Arete'], ['nombre', 'Nombre'], ['categoria', 'Categoría'], ['sexo', 'Sexo'], ['edad_meses', 'Edad'],
+  ['estado_reproductivo', 'Estado'], ['lote', 'Lote'], ['peso_actual', 'Peso'], ['gdp_kg', 'Ganancia'], ['medido_en', 'Señal']
+];
+function prepararFiltros() {
+  $('cajaFiltros').open = !matchMedia('(max-width:600px)').matches;
+  $('fEspecie').innerHTML = opciones(ESPECIES, 'Todas');
+  $('fSexo').innerHTML = opciones(SEXOS, 'Ambos');
+  $('fEstado').innerHTML = opciones(ESTADOS, 'Todos');
+  $('fEdad').innerHTML = opciones(EDADES);
+  actualizarCategorias();
+  $('cabHato').innerHTML = COLS.map(([k, t]) => `<th data-orden="${k}">${t}</th>`).join('');
+}
+function actualizarCategorias() {
+  const esp = $('fEspecie').value;
+  const cats = esp ? CATEGORIAS[esp] : [...new Set(Object.values(CATEGORIAS).flat())];
+  const prev = $('fCategoria').value;
+  $('fCategoria').innerHTML = '<option value="">Todas</option>' + cats.map(c => `<option value="${c}">${cap(c)}</option>`).join('');
+  $('fCategoria').value = cats.includes(prev) ? prev : '';
+}
+function actualizarLotes() {
+  const prev = $('fLote').value;
+  const lotes = [...new Set(hato.map(a => a.lote).filter(Boolean))].sort();
+  $('fLote').innerHTML = '<option value="">Todos</option>' + lotes.map(l => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+  $('fLote').value = lotes.includes(prev) ? prev : '';
+}
+function filtrados() {
+  const q = $('fBusca').value.trim().toLowerCase(), esp = $('fEspecie').value, sx = $('fSexo').value, cat = $('fCategoria').value || filtroCat,
+    est = $('fEstado').value, lote = $('fLote').value, [emin, emax] = ($('fEdad').value || '0-9999').split('-').map(Number);
+  return hato.filter(a =>
+    (!q || [a.nombre, a.arete, a.rfid, a.collar, a.raza].some(v => String(v || '').toLowerCase().includes(q))) &&
+    (!esp || a.especie === esp) && (!sx || a.sexo === sx) && (!cat || a.categoria === cat) &&
+    (!est || a.estado_reproductivo === est) && (!lote || a.lote === lote) &&
+    (!$('fEdad').value || (a.edad_meses != null && a.edad_meses >= emin && a.edad_meses <= emax)));
+}
+function pintarHato() {
+  const filas = filtrados().sort((a, b) => {
+    const x = a[orden.col], y = b[orden.col];
+    if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'es', { numeric: true })) * orden.dir;
+  });
+  $('tituloHato').textContent = `Hato · ${filas.length} de ${hato.length}`;
+  document.querySelectorAll('#cabHato th').forEach(th => { th.classList.toggle('asc', th.dataset.orden === orden.col && orden.dir === 1); th.classList.toggle('desc', th.dataset.orden === orden.col && orden.dir === -1); });
+  // Resumen por categoría
+  const cuenta = {}; for (const a of hato) if (a.categoria) cuenta[a.categoria] = (cuenta[a.categoria] || 0) + 1;
+  $('resumenCat').innerHTML = Object.entries(cuenta).sort((a, b) => b[1] - a[1])
+    .map(([c, n]) => `<button data-cat="${esc(c)}" class="${filtroCat === c ? 'activo' : ''}">${esc(cap(c))} · ${n}</button>`).join('');
+  $('cuerpoHato').innerHTML = filas.map(a => {
+    const st = estadoDe(a);
+    return `<tr data-id="${esc(a.animal_id)}" tabindex="0">
+      <td data-l="Arete" class="m-tit"><b>${esc(a.arete || '–')}</b><span class="m-solo"> · ${esc(a.nombre || '–')}</span></td><td data-l="Nombre" class="m-no">${esc(a.nombre || '–')}</td>
+      <td data-l="Categoría">${esc(cap(a.categoria) || '–')}</td><td data-l="Sexo" class="m-no">${esc(SEXOS[a.sexo] || '–')}</td>
+      <td data-l="Edad">${esc(edadTxt(a.edad_meses))}</td>
+      <td data-l="Estado">${a.estado_reproductivo && a.estado_reproductivo !== 'no_aplica' ? `<span class="chip ${a.estado_reproductivo === 'prenada' ? 'tierra' : ''}">${esc(ESTADOS[a.estado_reproductivo])}</span>` : '–'}</td>
+      <td data-l="Lote" class="m-no">${esc(a.lote || '–')}</td><td data-l="Peso" class="num">${esc(kg(a.peso_actual))}</td>
+      <td data-l="Ganancia" class="num" style="color:${a.gdp_kg < 0 ? 'var(--rojo)' : 'inherit'}">${esc(gdpTxt(a.gdp_kg))}</td>
+      <td data-l="Señal"><span style="color:${st.c}">●</span> ${esc(hace(a.medido_en))}</td></tr>`;
+  }).join('') || `<tr><td colspan="${COLS.length}" class="vacio">Ningún animal coincide con los filtros.</td></tr>`;
+}
+['fBusca', 'fSexo', 'fCategoria', 'fEstado', 'fLote', 'fEdad'].forEach(id => $(id).addEventListener('input', () => { filtroCat = ''; pintarHato(); }));
+$('fEspecie').addEventListener('input', () => { actualizarCategorias(); filtroCat = ''; pintarHato(); });
+$('btnLimpiar').addEventListener('click', () => { ['fBusca', 'fEspecie', 'fSexo', 'fEstado', 'fLote', 'fEdad'].forEach(id => $(id).value = ''); actualizarCategorias(); filtroCat = ''; pintarHato(); });
+$('resumenCat').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; filtroCat = filtroCat === b.dataset.cat ? '' : b.dataset.cat; $('fCategoria').value = ''; pintarHato(); });
+$('cabHato').addEventListener('click', e => { const th = e.target.closest('th'); if (!th) return; orden = { col: th.dataset.orden, dir: orden.col === th.dataset.orden ? -orden.dir : 1 }; pintarHato(); });
+$('cuerpoHato').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr) abrirFicha(tr.dataset.id); });
+$('cuerpoHato').addEventListener('keydown', e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.key === 'Enter') abrirFicha(tr.dataset.id); });
+$('btnNuevo').addEventListener('click', () => abrirFicha(null, 'editar'));
+
+/* ---------- PESAJES ---------- */
+async function cargarPesajes() {
+  if (!fincaId) return;
+  const desde = new Date(Date.now() - 60 * 864e5).toISOString();
+  const { data } = await sb.from('pesajes').select('id, animal_id, rfid, peso_kg, medido_en').eq('finca_id', fincaId).gte('medido_en', desde).order('medido_en', { ascending: false });
+  const P = data || [];
+  const sinId = P.filter(p => !p.animal_id);
+  const ident = P.filter(p => p.animal_id);
+  const ultDia = ident[0] ? new Date(ident[0].medido_en).toDateString() : null;
+  const sesion = ident.filter(p => new Date(p.medido_en).toDateString() === ultDia);
+  $('pUltimo').textContent = ident[0] ? fecha(ident[0].medido_en) : '–';
+  $('pPesados').textContent = ultDia ? `${sesion.length}/${hato.length}` : '–';
+  const gs = hato.map(a => a.gdp_kg).filter(v => v != null);
+  $('pGdp').textContent = gs.length ? gdpTxt(gs.reduce((s, v) => s + Number(v), 0) / gs.length) : '–';
+  $('pSinId').textContent = sinId.length; $('boxSinId').classList.toggle('mal', sinId.length > 0);
+  $('cajaSinId').classList.toggle('oculto', !sinId.length);
+  const sinRfid = hato.filter(a => !a.rfid);
+  $('listaSinId').innerHTML = sinId.map(p => `<div class="sinid">
+      <span><b>${esc(kg(p.peso_kg))}</b> · RFID <code>${esc(p.rfid)}</code> · ${esc(fecha(p.medido_en))} ${esc(horaC(p.medido_en))}</span>
+      ${esDueno ? `<select aria-label="Animal" data-sel="${esc(p.id)}"><option value="">¿De qué animal es?</option>${hato.map(a => `<option value="${esc(a.animal_id)}">${esc(a.arete)} · ${esc(a.nombre || '')}${a.rfid ? '' : ' (sin RFID)'}</option>`).join('')}</select>
+      <button data-asignar="${esc(p.id)}" data-rfid="${esc(p.rfid)}">Asignar</button>` : ''}</div>`).join('')
+    + (esDueno ? `<p class="muted" style="font-size:13px;padding:0 16px 12px;margin:0">Al asignar, si el animal no tiene RFID guardado, se le guarda este. ${sinRfid.length ? `Hay ${sinRfid.length} animal(es) sin RFID.` : ''}</p>` : '');
+  // Ganancia diaria por animal
+  const conG = hato.filter(a => a.gdp_kg != null).sort((a, b) => b.gdp_kg - a.gdp_kg);
+  const max = Math.max(0.1, ...conG.map(a => Math.abs(a.gdp_kg)));
+  $('barrasGdp').innerHTML = conG.map(a => `<div class="barra-fila" data-id="${esc(a.animal_id)}">
+      <span>${esc(a.nombre || a.arete)}</span><span class="pista"><i class="${a.gdp_kg < 0 ? 'neg' : ''}" style="width:${Math.abs(a.gdp_kg) / max * 100}%"></i></span><b>${esc(Number(a.gdp_kg).toFixed(2))}</b></div>`).join('')
+    || '<div class="vacio">Hacen falta al menos 3 pesajes por animal en 30 días.</div>';
+  // Última sesión vs pesaje anterior de cada animal
+  $('cuerpoSesion').innerHTML = sesion.map(p => {
+    const a = hato.find(x => x.animal_id === p.animal_id) || {};
+    const ant = ident.find(q => q.animal_id === p.animal_id && new Date(q.medido_en) < new Date(p.medido_en) - 3600e3);
+    const d = ant ? p.peso_kg - ant.peso_kg : null;
+    return `<tr data-id="${esc(p.animal_id)}"><td data-l="Animal">${esc(a.arete || '')} · ${esc(a.nombre || '')}</td><td data-l="Hora">${esc(horaC(p.medido_en))}</td>
+      <td data-l="Peso" class="num">${esc(kg(p.peso_kg))}</td><td data-l="Cambio" class="num" style="color:${d < 0 ? 'var(--rojo)' : 'inherit'}">${d == null ? '–' : (d > 0 ? '+' : '') + d.toFixed(1) + ' kg'}</td></tr>`;
+  }).join('') || '<tr><td colspan="4" class="vacio">Sin pesajes recientes.</td></tr>';
+}
+$('listaSinId').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-asignar]'); if (!b) return;
+  const sel = document.querySelector(`select[data-sel="${b.dataset.asignar}"]`);
+  if (!sel.value) { sel.focus(); return; }
+  b.disabled = true;
+  await sb.from('pesajes').update({ animal_id: sel.value }).eq('id', b.dataset.asignar);
+  const a = hato.find(x => x.animal_id === sel.value);
+  if (a && !a.rfid) await sb.from('animales').update({ rfid: b.dataset.rfid }).eq('id', a.animal_id);
+  cargar();
+});
+$('barrasGdp').addEventListener('click', e => { const f = e.target.closest('[data-id]'); if (f) abrirFicha(f.dataset.id, 'peso'); });
+$('cuerpoSesion').addEventListener('click', e => { const f = e.target.closest('[data-id]'); if (f) abrirFicha(f.dataset.id, 'peso'); });
+
+/* ---------- FICHA ---------- */
+const PESTANAS = [['resumen', 'Resumen'], ['peso', 'Peso'], ['salud', 'Salud y reproducción'], ['ubicacion', 'Ubicación']];
+let pestanaFicha = 'resumen';
+function abrirFicha(id, pestana) {
+  seleccion = id;
+  pestanaFicha = pestana || (id ? 'resumen' : 'editar');
+  $('velo').classList.remove('oculto'); $('ficha').classList.remove('oculto');
+  pintarCabFicha(); pintarListaMini(); pintarMapa();
+  mostrarPestana(pestanaFicha);
+  $('btnCerrarFicha').focus();
+}
+function cerrarFicha() {
+  seleccion = null; ultimasLecturas = null; recorrido.clearLayers();
+  $('velo').classList.add('oculto'); $('ficha').classList.add('oculto');
+  pintarListaMini(); pintarMapa();
+}
+$('btnCerrarFicha').addEventListener('click', cerrarFicha);
+$('velo').addEventListener('click', cerrarFicha);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ficha').classList.contains('oculto')) cerrarFicha(); });
+
+function pintarCabFicha() {
+  const a = hato.find(x => x.animal_id === seleccion);
+  if (!a) { $('fNombre').textContent = 'Nuevo animal'; $('fChips').innerHTML = ''; $('fichaTabs').innerHTML = ''; return; }
+  $('fNombre').textContent = `${a.nombre || 'Sin nombre'} · ${a.arete || '–'}`;
+  const st = estadoDe(a);
+  $('fChips').innerHTML = [cap(a.categoria), SEXOS[a.sexo], a.estado_reproductivo && a.estado_reproductivo !== 'no_aplica' ? ESTADOS[a.estado_reproductivo] : '', a.lote ? 'Lote ' + a.lote : '']
+    .filter(Boolean).map(t => `<span class="chip">${esc(t)}</span>`).join('') + `<span class="chip ${st.t === 'Normal' ? '' : 'rojo'}">${esc(st.t)}</span>`;
+  $('fichaTabs').innerHTML = PESTANAS.map(([k, t]) => `<button role="tab" data-p="${k}" class="${k === pestanaFicha ? 'activa' : ''}">${t}</button>`).join('');
+}
+$('fichaTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) mostrarPestana(b.dataset.p); });
+
+async function mostrarPestana(p) {
+  pestanaFicha = p;
+  document.querySelectorAll('#fichaTabs button').forEach(b => b.classList.toggle('activa', b.dataset.p === p));
+  const a = hato.find(x => x.animal_id === seleccion);
+  const C = $('fichaCuerpo');
+  if (p === 'editar') return pintarFormulario(a);
+  if (!a) return;
+  if (p === 'resumen') {
+    const madre = hato.find(x => x.animal_id === a.madre_id);
+    const hijos = hato.filter(x => x.madre_id === a.animal_id);
+    const b = pctBat(a.bateria_mv);
+    const D = [['Edad', edadTxt(a.edad_meses)], ['Nacimiento', fecha(a.fecha_nacimiento)], ['Especie', ESPECIES[a.especie]], ['Raza', a.raza || '–'],
+      ['Propósito', PROPOSITOS[a.proposito] || '–'], ['Color', a.color || '–'], ['Peso actual', kg(a.peso_actual)], ['Ganancia diaria', gdpTxt(a.gdp_kg)],
+      ['Collar', a.collar || 'sin collar'], ['Batería del collar', b == null ? '–' : b + ' %'], ['RFID', a.rfid || 'sin RFID'], ['Última señal', hace(a.medido_en)],
+      ['Madre', madre ? `${madre.nombre || ''} · ${madre.arete}` : '–'], ['Crías', hijos.length ? hijos.map(h => h.nombre || h.arete).join(', ') : '–']];
+    C.innerHTML = `<div class="datos">${D.map(([k, v]) => `<div><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join('')}</div>
+      ${a.notas ? `<div><b>Notas</b><p style="margin:4px 0 0">${esc(a.notas)}</p></div>` : ''}
+      <div class="filaBotones">${esDueno ? '<button id="btnEditar">Editar datos</button>' : ''}<button class="sec" id="btnVerMapa">Ver en el mapa</button></div>`;
+    $('btnEditar')?.addEventListener('click', () => mostrarPestana('editar'));
+    $('btnVerMapa').addEventListener('click', () => { const id = a.animal_id; cerrarFicha(); verEnMapa(id); });
+  }
+  if (p === 'peso') {
+    C.innerHTML = '<p class="muted">Cargando…</p>';
+    const { data } = await sb.from('pesajes').select('peso_kg, medido_en, origen').eq('animal_id', a.animal_id).order('medido_en');
+    if (pestanaFicha !== 'peso') return;
+    const P = data || [];
+    C.innerHTML = `<div class="datos"><div><b>${esc(kg(a.peso_actual))}</b><span>Peso actual</span></div><div><b>${esc(gdpTxt(a.gdp_kg))}</b><span>Ganancia diaria (30 días)</span></div></div>
+      <div><h3 style="font-size:15px;margin-bottom:6px">Evolución del peso</h3><svg class="graf" id="grafPeso" role="img" aria-label="Gráfica del peso"></svg></div>
+      <div class="scroll"><table><thead><tr><th>Fecha</th><th class="num">Peso</th><th>Origen</th></tr></thead><tbody>
+      ${P.slice().reverse().slice(0, 15).map(r => `<tr><td>${esc(fecha(r.medido_en))}</td><td class="num">${esc(kg(r.peso_kg))}</td><td>${r.origen === 'bascula' ? 'Báscula' : 'Manual'}</td></tr>`).join('') || '<tr><td colspan="3" class="vacio">Sin pesajes</td></tr>'}
+      </tbody></table></div>
+      ${esDueno ? `<form id="formPeso" class="form"><label>Peso manual (kg)<input id="pesoManual" type="number" step="0.1" min="5" max="1500" required></label>
+        <label>Fecha<input id="fechaPeso" type="date" value="${hoyLocal()}" required></label><button class="ancho">Agregar pesaje</button></form>` : ''}`;
+    grafica($('grafPeso'), [{ pts: P.map(r => [r.medido_en, Number(r.peso_kg)]), color: '#1f4d32' }], ' kg');
+    $('formPeso')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      await sb.from('pesajes').insert({ finca_id: fincaId, animal_id: a.animal_id, peso_kg: Number($('pesoManual').value), medido_en: new Date($('fechaPeso').value + 'T12:00').toISOString(), origen: 'manual' });
+      await cargar(); mostrarPestana('peso');
+    });
+  }
+  if (p === 'salud') {
+    C.innerHTML = '<p class="muted">Cargando…</p>';
+    const { data } = await sb.from('eventos').select('id, tipo, fecha, detalle, costo').eq('animal_id', a.animal_id).order('fecha', { ascending: false });
+    if (pestanaFicha !== 'salud') return;
+    C.innerHTML = `<form id="formEvento" class="form">
+        <label>Tipo<select id="evTipo">${opciones(EVENTOS)}</select></label>
+        <label>Fecha<input id="evFecha" type="date" value="${hoyLocal()}" required></label>
+        <label class="ancho">Detalle<input id="evDetalle" placeholder="Producto, dosis, resultado, veterinario…"></label>
+        <label>Costo (RD$)<input id="evCosto" type="number" step="0.01" min="0"></label>
+        <button style="align-self:end">Registrar</button>
+      </form>
+      <ul class="eventos">${(data || []).map(ev => `<li><span class="f">${esc(fecha(ev.fecha))}</span><span class="t">${esc(EVENTOS[ev.tipo] || ev.tipo)}</span>
+        ${esDueno ? `<button class="peligro" data-evdel="${esc(ev.id)}">Borrar</button>` : '<span></span>'}
+        <span class="d">${esc(ev.detalle || '')}${ev.costo != null ? ' · RD$ ' + esc(Number(ev.costo).toLocaleString('es-DO')) : ''}</span></li>`).join('') || '<li class="vacio" style="display:block">Sin eventos registrados.</li>'}</ul>`;
+    $('formEvento').addEventListener('submit', async e => {
+      e.preventDefault();
+      const { error } = await sb.from('eventos').insert({ finca_id: fincaId, animal_id: a.animal_id, tipo: $('evTipo').value, fecha: $('evFecha').value,
+        detalle: $('evDetalle').value.trim() || null, costo: $('evCosto').value ? Number($('evCosto').value) : null });
+      if (!error && ['parto', 'diagnostico_prenez', 'aborto'].includes($('evTipo').value) && esDueno) {
+        const nuevo = { parto: 'lactando', aborto: 'vacia', diagnostico_prenez: /neg/i.test($('evDetalle').value) ? 'vacia' : 'prenada' }[$('evTipo').value];
+        await sb.from('animales').update({ estado_reproductivo: nuevo }).eq('id', a.animal_id); await cargar(); pintarCabFicha();
+      }
+      if (['venta', 'muerte'].includes($('evTipo').value) && esDueno) {
+        await sb.from('animales').update({ activo: false }).eq('id', a.animal_id); await cargar(); cerrarFicha(); return;
+      }
+      mostrarPestana('salud');
+    });
+    C.querySelectorAll('[data-evdel]').forEach(b => b.addEventListener('click', async () => {
+      if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro?'; return; }
+      await sb.from('eventos').delete().eq('id', b.dataset.evdel); mostrarPestana('salud');
+    }));
+  }
+  if (p === 'ubicacion') {
+    C.innerHTML = '<p class="muted">Cargando…</p>';
+    const desde = new Date(Date.now() - 24 * 3600e3).toISOString();
+    const { data } = await sb.from('lecturas').select('medido_en, lat, lon, temp_piel, temp_ambiente, rssi, actividad').eq('animal_id', a.animal_id).gte('medido_en', desde).order('medido_en');
+    if (pestanaFicha !== 'ubicacion') return;
+    ultimasLecturas = data || [];
+    const u = ultimasLecturas[ultimasLecturas.length - 1] || {};
+    C.innerHTML = `<div class="datos"><div><b>${esc(hace(a.medido_en))}</b><span>Última señal</span></div><div><b>${a.temp_piel != null ? esc(a.temp_piel) + ' °C' : '–'}</b><span>Temperatura de piel</span></div>
+        <div><b>${u.temp_ambiente != null ? esc(u.temp_ambiente) + ' °C' : '–'}</b><span>Ambiente</span></div><div><b>${u.rssi != null ? esc(u.rssi) + ' dBm' : '–'}</b><span>Señal de radio</span></div></div>
+      <div><h3 style="font-size:15px;margin-bottom:6px">Temperatura, últimas 24 h</h3><svg class="graf" id="grafTemp" role="img" aria-label="Gráfica de temperatura"></svg>
+      <p class="muted" style="font-size:13px;margin:4px 0 0"><span style="color:#1f4d32">━</span> piel del cuello · <span style="color:#c8792b">━</span> ambiente. La piel no es la temperatura interna: sirve para comparar contra el resto del hato.</p></div>
+      <button id="btnRecorrido">Ver recorrido de 24 h en el mapa</button>`;
+    grafica($('grafTemp'), [{ pts: ultimasLecturas.filter(r => r.temp_ambiente != null).map(r => [r.medido_en, Number(r.temp_ambiente)]), color: '#c8792b' },
+      { pts: ultimasLecturas.filter(r => r.temp_piel != null).map(r => [r.medido_en, Number(r.temp_piel)]), color: '#1f4d32' }], '°');
+    $('btnRecorrido').addEventListener('click', () => {
+      const ruta = ultimasLecturas.filter(r => r.lat != null).map(r => [r.lat, r.lon]);
+      const id = a.animal_id; cerrarFicha(); verEnMapa(id);
+      recorrido.clearLayers();
+      if (ruta.length > 1) { const l = L.polyline(ruta, { color: '#c8792b', weight: 3 }); recorrido.addLayer(l); setTimeout(() => mapa.fitBounds(l.getBounds(), { padding: [40, 40] }), 120); }
+    });
+  }
+}
+
+function pintarFormulario(a) {
+  a = a || { especie: 'bovino' };
+  $('fichaTabs').innerHTML = '';
+  const madres = hato.filter(x => x.sexo === 'hembra' && x.animal_id !== a.animal_id);
+  const catsDe = esp => CATEGORIAS[esp].map(c => `<option value="${c}" ${a.categoria === c ? 'selected' : ''}>${cap(c)}</option>`).join('');
+  const sel = (obj, val) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${val === k ? 'selected' : ''}>${esc(v)}</option>`).join('');
+  $('fichaCuerpo').innerHTML = `<form id="formAnimal" class="form">
+    <label>Arete *<input id="aArete" required value="${esc(a.arete || '')}"></label>
+    <label>Nombre<input id="aNombre" value="${esc(a.nombre || '')}"></label>
+    <label class="ancho">RFID (código del chip de la oreja)<input id="aRfid" inputmode="numeric" value="${esc(a.rfid || '')}" placeholder="Ej. 982000411200001"></label>
+    <label>Especie<select id="aEspecie">${sel(ESPECIES, a.especie)}</select></label>
+    <label>Categoría<select id="aCategoria"><option value="">–</option>${catsDe(a.especie || 'bovino')}</select></label>
+    <label>Sexo<select id="aSexo"><option value="">–</option>${sel(SEXOS, a.sexo)}</select></label>
+    <label>Fecha de nacimiento<input id="aNac" type="date" value="${esc(a.fecha_nacimiento || '')}"></label>
+    <label>Raza<input id="aRaza" value="${esc(a.raza || '')}"></label>
+    <label>Color<input id="aColor" value="${esc(a.color || '')}"></label>
+    <label>Propósito<select id="aProposito"><option value="">–</option>${sel(PROPOSITOS, a.proposito)}</select></label>
+    <label>Estado reproductivo<select id="aEstado"><option value="">–</option>${sel(ESTADOS, a.estado_reproductivo)}</select></label>
+    <label>Lote<input id="aLote" list="lotes" value="${esc(a.lote || '')}"><datalist id="lotes">${[...new Set(hato.map(x => x.lote).filter(Boolean))].map(l => `<option value="${esc(l)}">`).join('')}</datalist></label>
+    <label>Madre<select id="aMadre"><option value="">–</option>${madres.map(m => `<option value="${esc(m.animal_id)}" ${a.madre_id === m.animal_id ? 'selected' : ''}>${esc(m.arete)} · ${esc(m.nombre || '')}</option>`).join('')}</select></label>
+    <label class="ancho">Notas<textarea id="aNotas">${esc(a.notas || '')}</textarea></label>
+    <div class="filaBotones ancho"><button>Guardar</button><button type="button" class="sec" id="btnCancelarForm">Cancelar</button></div>
+    <div class="msg ancho" id="msgForm"></div>
+  </form>`;
+  $('aEspecie').addEventListener('change', () => { $('aCategoria').innerHTML = '<option value="">–</option>' + catsDe($('aEspecie').value); });
+  $('btnCancelarForm').addEventListener('click', () => a.animal_id ? (pintarCabFicha(), mostrarPestana('resumen')) : cerrarFicha());
+  $('formAnimal').addEventListener('submit', async e => {
+    e.preventDefault();
+    const v = id => $(id).value.trim() || null;
+    const fila = { finca_id: fincaId, arete: v('aArete'), nombre: v('aNombre'), rfid: v('aRfid'), especie: $('aEspecie').value, categoria: v('aCategoria'),
+      sexo: v('aSexo'), fecha_nacimiento: v('aNac'), raza: v('aRaza'), color: v('aColor'), proposito: v('aProposito'),
+      estado_reproductivo: v('aEstado'), lote: v('aLote'), madre_id: v('aMadre'), notas: v('aNotas') };
+    const r = a.animal_id ? await sb.from('animales').update(fila).eq('id', a.animal_id).select('id').single()
+                          : await sb.from('animales').insert(fila).select('id').single();
+    if (r.error) {
+      $('msgForm').textContent = /duplicate|unique/i.test(r.error.message) ? 'Ya existe un animal con ese arete o ese RFID.' : 'No se pudo guardar: ' + r.error.message;
+      return;
+    }
+    await cargar();
+    seleccion = r.data.id; pintarCabFicha(); mostrarPestana('resumen');
+  });
+}
+
+/* Gráfica de líneas genérica: series = [{pts:[[fecha, valor]], color}] */
+function grafica(svg, series, unidad) {
+  const W = svg.clientWidth || 500, H = 200, P = { l: 44, r: 10, t: 10, b: 24 };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const datos = filas.filter(r => r.temp_piel != null || r.temp_ambiente != null);
-  if (datos.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#5d6b62" font-size="14">Sin datos suficientes</text>`; return; }
-  const t0 = +new Date(datos[0].medido_en), t1 = +new Date(datos[datos.length - 1].medido_en);
-  const vals = datos.flatMap(r => [r.temp_piel, r.temp_ambiente]).filter(v => v != null).map(Number);
-  const lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const todos = series.flatMap(s => s.pts);
+  if (todos.length < 2) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="#5d6b62" font-size="14">Sin datos suficientes</text>`; return; }
+  const ts = todos.map(p => +new Date(p[0])), vs = todos.map(p => p[1]);
+  const t0 = Math.min(...ts), t1 = Math.max(...ts), rango = Math.max(...vs) - Math.min(...vs) || 1;
+  const lo = Math.min(...vs) - rango * .1, hi = Math.max(...vs) + rango * .1;
   const x = t => P.l + (new Date(t) - t0) / Math.max(1, t1 - t0) * (W - P.l - P.r);
   const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
-  const linea = k => datos.filter(r => r[k] != null).map((r, i) => `${i ? 'L' : 'M'}${x(r.medido_en).toFixed(1)},${y(r[k]).toFixed(1)}`).join('');
   let ejes = '';
-  for (let v = lo; v <= hi; v += Math.max(1, Math.round((hi - lo) / 4))) ejes += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5d6b62">${v}°</text>`;
-  for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; ejes += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5d6b62">${new Date(t).toLocaleTimeString('es-DO', { hour: 'numeric' })}</text>`; }
-  svg.innerHTML = ejes + `<path d="${linea('temp_ambiente')}" fill="none" stroke="#c8792b" stroke-width="2"/><path d="${linea('temp_piel')}" fill="none" stroke="#2f6b46" stroke-width="2.5"/>`;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; ejes += `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="#e3e9e0"/><text x="${P.l - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#5d6b62">${Math.round(v)}${unidad.trim() === 'kg' ? '' : unidad}</text>`; }
+  const largo = t1 - t0 > 2 * 864e5;
+  for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; ejes += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="#5d6b62">${largo ? new Date(t).toLocaleDateString('es-DO', { day: 'numeric', month: 'short' }) : new Date(t).toLocaleTimeString('es-DO', { hour: 'numeric' })}</text>`; }
+  svg.innerHTML = ejes + series.map(s => s.pts.length ? `<path d="${s.pts.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join('')}" fill="none" stroke="${s.color}" stroke-width="2.5"/>`
+    + (s.pts.length < 40 ? s.pts.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="3" fill="${s.color}"/>`).join('') : '') : '').join('');
 }
-const roGraf = new ResizeObserver(() => { if (ultimasLecturas) grafica(ultimasLecturas); });
-roGraf.observe($('fGraf'));
 
-/* ---------- Actualización automática cada minuto ---------- */
-setInterval(() => { if (!$('panel').classList.contains('oculto')) cargar(); }, 60000);
+/* Actualización automática cada minuto */
+setInterval(() => { if (!$('panel').classList.contains('oculto') && !dibujo) cargar(); }, 60000);
 }
 </script>
 </body>
