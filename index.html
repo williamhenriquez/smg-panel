@@ -468,6 +468,15 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
       </div>
       <div id="listaFincas"></div></div>
     </section>
+
+    <!-- Administradores (solo el principal) -->
+    <section class="ajsec oculto" id="aj-admins">
+      <div class="tarjeta"><div class="seccion">
+        <div class="intro"><div><h2>Administradores</h2><p>Un subadministrador puede hacer todo lo que haces tú (fincas, técnicos, equipos, clientes) menos nombrar o quitar administradores. Solo tú ves esta sección, y nadie puede quitarte a ti.</p></div>
+          <button id="btnInvitarAdmin">+ Nombrar subadministrador</button></div>
+      </div>
+      <div id="listaAdmins"></div></div>
+    </section>
   </main>
 </div>
 
@@ -581,7 +590,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 const opciones = (obj, vacio) => (vacio ? `<option value="">${vacio}</option>` : '') + Object.entries(obj).map(([k, v]) => `<option value="${esc(k)}">${esc(v)}</option>`).join('');
 
 /* ---------- Estado ---------- */
-let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, esTecnico = false, puedeOperar = false, miId = null, miEmail = '', miNombre = null, tecnicosMap = {}, usuarioActivo = null;
+let agenda = [], fincas = [], fincaId = null, hato = [], alertas = [], zonas = [], esDueno = false, esAdmin = false, esTecnico = false, puedeOperar = false, miId = null, miEmail = '', miNombre = null, esPrincipal = false, tecnicosMap = {}, usuarioActivo = null;
 let seleccion = null, ultimasLecturas = null, orden = { col: 'arete', dir: 1 }, filtroCat = '';
 let mapa, marcas = L.layerGroup(), recorrido = L.layerGroup(), capaZonas = L.layerGroup(), capas, primeraVista = true, dibujo = null, zonaNueva = null;
 
@@ -637,9 +646,9 @@ async function iniciarPanel() {
   mostrar('panel');
   if (!mapa) crearMapa();
   const { data: { user } } = await sb.auth.getUser();
-  const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin, es_tecnico').eq('id', user.id).maybeSingle();
-  esAdmin = !!perfil?.es_admin; esTecnico = !perfil?.es_admin && !!perfil?.es_tecnico; miId = user.id; miEmail = user.email; miNombre = perfil?.nombre || null;
-  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esAdmin ? ' · administrador' : esTecnico ? ' · técnico' : '');
+  const { data: perfil } = await sb.from('perfiles').select('nombre, es_admin, es_tecnico, es_principal').eq('id', user.id).maybeSingle();
+  esAdmin = !!perfil?.es_admin; esTecnico = !perfil?.es_admin && !!perfil?.es_tecnico; miId = user.id; miEmail = user.email; miNombre = perfil?.nombre || null; esPrincipal = esAdmin && !!perfil?.es_principal;
+  $('nombreUsr').textContent = (perfil?.nombre || user.email) + (esPrincipal ? ' · administrador' : esAdmin ? ' · subadministrador' : esTecnico ? ' · técnico' : '');
   const { data } = await sb.from('fincas').select('id, nombre, municipio, estado, propietario, telefono').order('nombre');
   fincas = data || [];
   $('selFinca').innerHTML = fincas.map(f => `<option value="${esc(f.id)}">${esc(f.nombre)}${f.municipio ? ' · ' + esc(f.municipio) : ''}</option>`).join('') || '<option>Sin fincas asignadas</option>';
@@ -1306,7 +1315,7 @@ async function prepararCollar(a) {
 
 /* ---------- AJUSTES ---------- */
 const SECCIONES_AJ = [['cuenta', 'Mi cuenta', () => true], ['finca', 'Esta finca', () => esDueno], ['equipos', 'Equipos', () => esAdmin || esTecnico],
-  ['tecnicos', 'Técnicos', () => esAdmin], ['fincas', 'Fincas', () => esAdmin]];
+  ['tecnicos', 'Técnicos', () => esAdmin], ['fincas', 'Fincas', () => esAdmin], ['admins', 'Administradores', () => esPrincipal]];
 let seccionAj = (() => { try { return localStorage.getItem('smg_ajsec') || 'cuenta'; } catch { return 'cuenta'; } })();
 function cargarAjustes() {
   const visibles = SECCIONES_AJ.filter(s => s[2]());
@@ -1314,7 +1323,7 @@ function cargarAjustes() {
   $('subtabs').innerHTML = visibles.map(([k, t]) => `<button type="button" data-sec="${k}" class="${k === seccionAj ? 'activa' : ''}">${t}</button>`).join('');
   $('subtabs').classList.toggle('oculto', visibles.length < 2);
   for (const [k] of SECCIONES_AJ) $('aj-' + k).classList.toggle('oculto', k !== seccionAj);
-  ({ cuenta: pintarCuenta, finca: pintarEstaFinca, equipos: cargarEquipos, tecnicos: cargarTecnicos, fincas: pintarFincas })[seccionAj]();
+  ({ cuenta: pintarCuenta, finca: pintarEstaFinca, equipos: cargarEquipos, tecnicos: cargarTecnicos, fincas: pintarFincas, admins: cargarAdmins })[seccionAj]();
 }
 $('subtabs').addEventListener('click', e => {
   const b = e.target.closest('[data-sec]'); if (!b) return;
@@ -1326,7 +1335,7 @@ const nombreFincaSel = () => fincas.find(f => f.id === fincaId)?.nombre || 'la f
 
 /* Mi cuenta */
 function pintarCuenta() {
-  const rol = esAdmin ? 'Administrador de SMG' : esTecnico ? 'Técnico de campo' : esDueno ? 'Dueño de ' + nombreFincaSel() : 'Empleado de ' + nombreFincaSel();
+  const rol = esPrincipal ? 'Administrador principal de SMG' : esAdmin ? 'Subadministrador de SMG' : esTecnico ? 'Técnico de campo' : esDueno ? 'Dueño de ' + nombreFincaSel() : 'Empleado de ' + nombreFincaSel();
   $('cuentaResumen').textContent = `${miEmail} · ${rol}`;
   if (document.activeElement !== $('miNombre')) $('miNombre').value = miNombre || '';
   estadoAvisos();
@@ -1337,7 +1346,7 @@ $('formNombre').addEventListener('submit', async e => {
   const { error } = await sb.from('perfiles').update({ nombre }).eq('id', miId);
   $('msgNombre').style.color = error ? 'var(--rojo)' : 'var(--verde)';
   $('msgNombre').textContent = error ? 'No se pudo guardar: ' + error.message : 'Nombre guardado.';
-  if (!error) { miNombre = nombre; $('nombreUsr').textContent = (nombre || miEmail) + (esAdmin ? ' · administrador' : esTecnico ? ' · técnico' : ''); }
+  if (!error) { miNombre = nombre; $('nombreUsr').textContent = (nombre || miEmail) + (esPrincipal ? ' · administrador' : esAdmin ? ' · subadministrador' : esTecnico ? ' · técnico' : ''); }
 });
 $('formMiClave').addEventListener('submit', async e => {
   e.preventDefault();
@@ -1949,6 +1958,44 @@ async function historialEquipo(serial) {
     await cargar(); historialEquipo(d.serial); if (vistaActual === 'ajustes') cargarEquipos();
   });
 }
+
+/* ---------- ADMINISTRADORES (solo el principal) ---------- */
+let admins = [];
+async function cargarAdmins() {
+  const { data, error } = await sb.rpc('listar_admins');
+  admins = data || [];
+  $('listaAdmins').innerHTML = error ? `<p class="msg" style="padding:0 16px">${esc(error.message)}</p>` : admins.map(a => `<div class="persona" data-adm="${esc(a.usuario_id)}">
+      <span class="avatar">${esc(iniciales(a.nombre || a.email))}</span>
+      <span><b>${esc(a.nombre || a.email)}</b>${a.usuario_id === miId ? ' <span class="muted">(tú)</span>' : ''}<br><span class="muted" style="font-size:13px">${esc(a.email)} · ${a.ultimo_acceso ? 'entró ' + esc(hace(a.ultimo_acceso)) : 'aún no ha entrado'}</span></span>
+      <span class="chip ${a.es_principal ? 'tierra' : ''}">${a.es_principal ? 'Principal' : 'Subadministrador'}</span>
+      ${a.es_principal ? '' : '<span class="acc"><button class="sec" data-aclave>Enlace de contraseña</button><button class="peligro" data-aquitar>Quitar administrador</button></span>'}
+    </div>`).join('');
+}
+function hojaInvitarAdmin() {
+  abrirHoja('Nombrar subadministrador', `<form id="formAdm" class="form">
+    <label class="ancho">Correo<input id="admEmail" type="email" required placeholder="correo@ejemplo.com"></label>
+    <label class="ancho">Nombre<input id="admNombre" placeholder="Nombre y apellido"></label>
+    <p class="ancho muted" style="margin:0;font-size:13px">Podrá ver y administrar todas las fincas, técnicos, equipos y clientes. Si ya tiene cuenta, solo se le suma el permiso y entra con su contraseña de siempre.</p>
+    <button class="ancho">Crear invitación</button><div class="ancho" id="resAdm"></div></form>`);
+  $('formAdm').onsubmit = async e => {
+    e.preventDefault();
+    const b = e.submitter; b.disabled = true;
+    const { data, error } = await sb.functions.invoke('invitar', { body: { email: $('admEmail').value, nombre: $('admNombre').value.trim() || null, rol: 'admin' } });
+    b.disabled = false;
+    mostrarEnlace($('resAdm'), error ? null : data?.enlace, error ? await errorDe(error) : null, 'Te invito como subadministrador del panel SMG. Entra aquí para crear tu contraseña:');
+    if (!error) cargarAdmins();
+  };
+}
+$('btnInvitarAdmin').addEventListener('click', hojaInvitarAdmin);
+$('listaAdmins').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const a = admins.find(x => x.usuario_id === b.closest('[data-adm]').dataset.adm);
+  if ('aclave' in b.dataset) return hojaEnlaceClave(a.email, null);
+  if ('aquitar' in b.dataset) {
+    if (b.dataset.seguro !== '1') { b.dataset.seguro = '1'; b.textContent = '¿Seguro? Deja de ser administrador'; return; }
+    const { error } = await sb.rpc('quitar_admin', { p_usuario: a.usuario_id }); if (error) alert(error.message); cargarAdmins();
+  }
+});
 
 /* ---------- TÉCNICOS (administrador) ---------- */
 async function cargarTecnicos() {
