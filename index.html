@@ -44,7 +44,7 @@ label{display:grid;gap:4px;font-weight:500;font-size:14px}
 #login .lado svg{position:absolute;inset:0;width:100%;height:100%}
 #login .lado h1{font-size:clamp(36px,5vw,56px);font-weight:800;position:relative}
 #login .lado p{position:relative;max-width:30em;opacity:.85;font-size:17px}
-#login form,#nuevaClave form{align-self:center;justify-self:center;width:min(380px,100% - 32px);display:grid;gap:14px;padding:32px 0}
+#login form,#nuevaClave form,#bienvenida form{align-self:center;justify-self:center;width:min(380px,100% - 32px);display:grid;gap:14px;padding:32px 0}
 .msg{min-height:1.5em;color:var(--rojo);font-size:14px}
 .link{background:none;color:var(--verde);padding:0;min-height:auto;font-weight:500;text-decoration:underline;justify-self:start}
 @media(max-width:760px){#login{grid-template-columns:1fr}#login .lado{min-height:220px;padding:28px}}
@@ -71,10 +71,22 @@ label{display:grid;gap:4px;font-weight:500;font-size:14px}
   </form>
 </section>
 
+<section id="bienvenida" class="oculto" style="min-height:100vh;display:grid">
+  <form id="formBienvenida">
+    <h2 style="font-size:28px" id="bvTitulo">Bienvenido a SMG</h2>
+    <p id="bvTexto" style="margin:0;color:var(--gris)">Te invitaron al panel de SMG. Para entrar por primera vez vas a crear tu contraseña. Después entrarás siempre con tu correo y esa contraseña.</p>
+    <ol style="margin:0;padding-left:20px;color:var(--gris);display:grid;gap:4px"><li>Toca <b>Continuar</b>.</li><li>Escribe tu contraseña nueva dos veces.</li><li>Toca <b>Guardar y entrar</b>.</li></ol>
+    <button type="submit" id="btnContinuar">Continuar</button>
+    <div id="msgBienvenida" class="msg" role="status"></div>
+  </form>
+</section>
+
 <section id="nuevaClave" class="oculto" style="min-height:100vh;display:grid">
   <form id="formClave">
-    <h2 style="font-size:28px">Crea tu contraseña</h2>
-    <label>Nueva contraseña (mínimo 8 caracteres)<input id="clave1" type="password" minlength="8" autocomplete="new-password" required></label>
+    <h2 style="font-size:28px" id="ncTitulo">Crea tu contraseña</h2>
+    <p style="margin:0;color:var(--gris)" id="ncTexto"></p>
+    <label>Contraseña nueva (mínimo 8 caracteres)<input id="clave1" type="password" minlength="8" autocomplete="new-password" required></label>
+    <label>Repite la contraseña<input id="clave2" type="password" minlength="8" autocomplete="new-password" required></label>
     <button type="submit">Guardar y entrar</button>
     <div id="msgClave" class="msg" role="status"></div>
   </form>
@@ -551,7 +563,11 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 {
 const SUPABASE_URL = 'https://eusyjgnnfcaypfbwwsjx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_VzumRs-5TB29Gt0LbX5-yg_pZy35t9p';
-const vieneDeEnlace = /type=(invite|recovery)/.test(location.hash);   // leer antes de crear el cliente
+const vieneDeEnlace = /type=(invite|recovery)/.test(location.hash);   // leer antes de crear el cliente (enlaces viejos)
+const paramsHash = new URLSearchParams(location.hash.slice(1));
+let activar = paramsHash.get('activar'); const tipoActivar = paramsHash.get('tipo') === 'recovery' ? 'recovery' : 'invite';
+const enlaceVencido = /otp_expired|access_denied/.test(location.hash);
+if (activar || enlaceVencido) history.replaceState(null, '', location.pathname + location.search);
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 /* ---------- Utilidades ---------- */
@@ -601,7 +617,7 @@ const estadoDe = a => {
 };
 
 function mostrar(vista) {
-  for (const v of ['login', 'nuevaClave', 'panel']) $(v).classList.toggle('oculto', v !== vista);
+  for (const v of ['login', 'bienvenida', 'nuevaClave', 'panel']) $(v).classList.toggle('oculto', v !== vista);
   document.body.classList.toggle('con-panel', vista === 'panel');
 }
 
@@ -621,8 +637,29 @@ $('btnOlvido').addEventListener('click', async () => {
   $('msgLogin').textContent = error ? 'No se pudo enviar el correo. Intenta más tarde.' : 'Te enviamos un correo para cambiar la contraseña.';
 });
 let pideClave = vieneDeEnlace;
+const MSG_VENCIDO = 'Este enlace ya se usó o venció. Pide un enlace nuevo a quien te invitó y ábrelo apenas lo recibas.';
+if (enlaceVencido) { $('msgLogin').textContent = MSG_VENCIDO; }
+if (tipoActivar === 'recovery') {
+  $('bvTitulo').textContent = 'Cambia tu contraseña';
+  $('bvTexto').textContent = 'Este enlace es para poner una contraseña nueva en tu cuenta del panel SMG.';
+}
+$('formBienvenida').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('btnContinuar').disabled = true; $('msgBienvenida').textContent = '';
+  const { data, error } = await sb.auth.verifyOtp({ token_hash: activar, type: tipoActivar });
+  $('btnContinuar').disabled = false;
+  if (error) { $('msgBienvenida').textContent = MSG_VENCIDO; return; }
+  activar = null; pideClave = true;
+  mostrarNuevaClave(data.user?.email);
+});
+function mostrarNuevaClave(email) {
+  $('ncTitulo').textContent = tipoActivar === 'recovery' ? 'Tu contraseña nueva' : 'Crea tu contraseña';
+  $('ncTexto').innerHTML = email ? `Tu usuario para entrar es <b>${esc(email)}</b>. Elige una contraseña que recuerdes.` : 'Elige una contraseña que recuerdes.';
+  mostrar('nuevaClave'); $('clave1').focus();
+}
 $('formClave').addEventListener('submit', async e => {
   e.preventDefault();
+  if ($('clave1').value !== $('clave2').value) { $('msgClave').textContent = 'Las dos contraseñas no son iguales.'; return; }
   const { error } = await sb.auth.updateUser({ password: $('clave1').value });
   if (error) { $('msgClave').textContent = 'No se pudo guardar: ' + error.message; return; }
   history.replaceState(null, '', location.pathname);
@@ -634,9 +671,10 @@ $('formClave').addEventListener('submit', async e => {
 $('btnSalir').addEventListener('click', () => sb.auth.signOut());
 sb.auth.onAuthStateChange((evento, sesion) => {
   setTimeout(() => {   // no consultar Supabase dentro de este aviso
+    if (activar) { mostrar('bienvenida'); return; }
     if (evento === 'PASSWORD_RECOVERY') pideClave = true;
     if (evento === 'SIGNED_OUT' || !sesion) { usuarioActivo = null; mostrar('login'); return; }
-    if (pideClave) { mostrar('nuevaClave'); return; }
+    if (pideClave) { mostrarNuevaClave(sesion.user.email); return; }
     if (sesion.user.id !== usuarioActivo) { usuarioActivo = sesion.user.id; iniciarPanel(); }
   }, 0);
 });
@@ -1423,7 +1461,7 @@ function mostrarEnlace(caja, enlace, error, texto) {
   if (error) { caja.innerHTML = `<p class="msg">${esc(error)}</p>`; return; }
   if (!enlace) { caja.innerHTML = '<p style="color:var(--verde)">Listo: ya tenía cuenta y ahora tiene acceso. Puede entrar con su contraseña de siempre.</p>'; return; }
   const msg = `${texto} ${enlace}`;
-  caja.innerHTML = `<div class="llave"><b>Envíale este enlace (sirve una sola vez y vence en 24 horas):</b><code>${esc(enlace)}</code>
+  caja.innerHTML = `<div class="llave"><b>Envíale este enlace. Sirve una sola vez y vence en 1 hora: mándalo cuando la persona pueda abrirlo.</b><code>${esc(enlace)}</code>
     <div class="filaBotones"><button type="button" class="sec" data-copiar>Copiar mensaje</button><a class="chip" style="min-height:40px;padding:0 14px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">Enviar por WhatsApp</a></div></div>`;
   caja.querySelector('[data-copiar]').onclick = async ev => { try { await navigator.clipboard.writeText(msg); ev.target.textContent = 'Copiado'; } catch { ev.target.textContent = 'Cópialo a mano'; } };
 }
